@@ -19,17 +19,23 @@ internal sealed partial class PrivateCaptureWindow
     internal void QueueWhatsNew()
     {
         if (_leanSession.PrivateProfile is not { } profile) return;
-        _whatsNewPending = WhatsNew.Take(profile, UpdateCurrentVersion(), ChangelogText());
-        if (_whatsNewPending is null) return;
-        StateChanged += (_, _) => ShowWhatsNewWhenVisible();
-        IsVisibleChanged += (_, _) => ShowWhatsNewWhenVisible();
-        Dispatcher.BeginInvoke(new Action(ShowWhatsNewWhenVisible), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        string current = UpdateCurrentVersion();
+        string? text = ChangelogText();
+        _whatsNewPending = WhatsNew.Pending(profile, current, text);
+        // Nothing to show for this version: record it so the next update is compared with it.
+        if (_whatsNewPending is null) { WhatsNew.Take(profile, current, text); return; }
+        void Schedule() => Dispatcher.BeginInvoke(new Action(ShowWhatsNewWhenVisible), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        StateChanged += (_, _) => Schedule();
+        IsVisibleChanged += (_, _) => Schedule();
+        Schedule();
     }
 
     internal void ShowWhatsNewWhenVisible()
     {
         if (_whatsNewPending is not { } entry || _leanClosing || !IsVisible || WindowState == WindowState.Minimized) return;
         _whatsNewPending = null;
+        // Recorded when the window is about to show, so a start that is only in the tray still shows it later.
+        if (_leanSession.PrivateProfile is { } profile) WhatsNew.MarkSeen(profile, entry.Version);
         (WhatsNewPresenter ?? ShowWhatsNewDialog)(entry);
     }
 

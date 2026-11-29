@@ -81,13 +81,20 @@ internal static class WhatsNew
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException) { }
     }
 
-    // What to show now: the section for the running version when it is newer than the last one shown, otherwise null.
-    // The version is recorded first, so a crash can never cause the window to appear on every start.
-    internal static WhatsNewEntry? Take(PrivateProfile profile, string current, string? changelog)
+    // The section for the running version when it is newer than the last one shown, otherwise null. Records nothing.
+    internal static WhatsNewEntry? Pending(PrivateProfile profile, string current, string? changelog)
     {
         string last = LoadSeen(profile) ?? FirstTrackedVersion;
         if (!UpdateVersion.TryParse(current, out var now) || !UpdateVersion.TryParse(last, out var before) || now.CompareTo(before) <= 0) return null;
-        MarkSeen(profile, current);
         return Parse(changelog, current);
+    }
+
+    // Like Pending, and records the version at once (used where nothing is shown or the window is shown right away).
+    internal static WhatsNewEntry? Take(PrivateProfile profile, string current, string? changelog)
+    {
+        var entry = Pending(profile, current, changelog);
+        string last = LoadSeen(profile) ?? FirstTrackedVersion;
+        if (UpdateVersion.TryParse(current, out var now) && UpdateVersion.TryParse(last, out var before) && now.CompareTo(before) > 0) MarkSeen(profile, current);
+        return entry;
     }
 }

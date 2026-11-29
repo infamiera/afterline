@@ -244,6 +244,15 @@ internal static class UpdateFixtures
         oldStarted = false;
         outcome = UpdateApplier.Apply(app, () => throw new IOException("must not start the new program"), () => oldStarted = true);
         Check(outcome == UpdateOutcome.NotStarted && oldStarted && Snapshot(app, true) == appBefore && UpdateApplier.StartupClean(app, () => false, false).Contains("not an Afterline file"), "a package file that would replace a user folder is refused and nothing changes");
+        UpdateApplier.StartupClean(app, () => false, false);
+        ResetApp(app); AddUserFolders(app);
+        appBefore = Snapshot(app);
+        Stage(app, "9.0.0");
+        Directory.CreateDirectory(Path.Combine(app, ".update", "staging", "Afterline-9.0.0-Windows-x64", "Logs"));
+        oldStarted = false;
+        outcome = UpdateApplier.Apply(app, () => throw new IOException("must not start the new program"), () => oldStarted = true);
+        Check(outcome == UpdateOutcome.NotStarted && oldStarted && Snapshot(app, true) == appBefore, "a package folder named Logs is refused and the user's Logs folder is untouched");
+        UpdateApplier.StartupClean(app, () => false, false);
 
         // A helper that is still running keeps its folder; an unconfirmed rollback copy is never deleted
         ResetApp(app);

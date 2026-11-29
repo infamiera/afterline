@@ -45,19 +45,17 @@ internal static class PrivateOnlyProfileTests
             Check(profile.ArchiveRoot==profile.DefaultArchiveRoot&&profile.ExternalArchiveRoot is null&&profile.ArchiveRootWarning.Length==0,"A new profile must use its own logs folder");
             Check(ArchiveRootPreference.Validate(profile,"relative\\path") is not null&&ArchiveRootPreference.Validate(profile,@"\\server\share\logs") is not null&&ArchiveRootPreference.Validate(profile,Path.GetPathRoot(root)!) is not null,"Relative, network and drive-root folders must be refused");
             Check(ArchiveRootPreference.Validate(profile,Path.Combine(home,"Data")) is not null&&ArchiveRootPreference.Validate(profile,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"Temp")) is not null,"Folders inside the profile or Windows must be refused");
-            string appFolder=Afterline.Services.AppFolder.Root,appLogs=Path.Combine(appFolder,"Logs"),appOther=Path.Combine(appFolder,"Other");
-            bool createdLogs=!Directory.Exists(appLogs);
+            string appFolder=New("FakeProgram"),appLogs=Path.Combine(appFolder,"Logs"),appOther=Path.Combine(appFolder,"Other");
+            Afterline.Services.AppFolder.TestRoot=appFolder;
             try
             {
                 Directory.CreateDirectory(appLogs);Directory.CreateDirectory(appOther);
                 Check(ArchiveRootPreference.Validate(profile,appFolder) is not null&&ArchiveRootPreference.Validate(profile,Path.GetDirectoryName(appFolder)!) is not null,"The program folder and any folder containing it must be refused");
                 Check(ArchiveRootPreference.Validate(profile,appOther) is not null&&ArchiveRootPreference.Validate(profile,Path.Combine(appFolder,".update")) is not null,"Next to the program only a Logs folder may be used");
                 Check(ArchiveRootPreference.Validate(profile,appLogs) is null,"A Logs folder next to the program should be accepted: "+ArchiveRootPreference.Validate(profile,appLogs));
+                Check(ArchiveRootPreference.Validate(profile,Path.GetDirectoryName(appFolder)!,true) is null,"A folder that already contains the program keeps working after an update");
             }
-            finally
-            {
-                try{Directory.Delete(appOther);if(createdLogs)Directory.Delete(appLogs);}catch(IOException){}
-            }
+            finally { Afterline.Services.AppFolder.TestRoot=null; }
             Check(ArchiveRootPreference.Validate(profile,New("Missing")) is not null,"A missing folder must be refused");
             string target=New("JunctionTarget"),link=New("Junction");Directory.CreateDirectory(target);
             using(var mk=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe","/c mklink /J \""+link+"\" \""+target+"\""){CreateNoWindow=true,UseShellExecute=false})!)mk.WaitForExit();
@@ -128,6 +126,7 @@ internal static class PrivateOnlyProfileTests
             Check(entry201 is not null&&entry201.Groups.Count==2&&entry201.Groups[0].Items.Count==2&&entry201.Groups[1].Heading=="Fixed"&&Afterline.Services.WhatsNew.Parse(changelogSample,"2.0.0")!.Groups[0].Items[0]=="Old"&&Afterline.Services.WhatsNew.Parse(changelogSample,"3.0.0") is null&&Afterline.Services.WhatsNew.Parse("","2.0.1") is null,"The changelog parser should return exactly the section of one version");
             using(var seenProfile=PrivateProfile.Open(New("WhatsNewProfile")))
             {
+                Check(Afterline.Services.WhatsNew.Pending(seenProfile,"2.0.1",changelogSample) is not null&&Afterline.Services.WhatsNew.LoadSeen(seenProfile) is null,"Looking at the pending section must not record it");
                 Check(Afterline.Services.WhatsNew.Take(seenProfile,"2.0.1",changelogSample) is not null,"A profile without a record (from 2.0.0) should see the new section");
                 Check(Afterline.Services.WhatsNew.Take(seenProfile,"2.0.1",changelogSample) is null&&Afterline.Services.WhatsNew.LoadSeen(seenProfile)=="2.0.1","The new section should be shown only once");
                 Check(Afterline.Services.WhatsNew.Take(seenProfile,"2.0.0",changelogSample) is null&&Afterline.Services.WhatsNew.LoadSeen(seenProfile)=="2.0.1","An older version must not show anything or lower the record");

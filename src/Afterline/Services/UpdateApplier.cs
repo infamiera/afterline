@@ -60,7 +60,7 @@ internal static class UpdateApplier
         foreach (string entry in Directory.GetFileSystemEntries(packageRoot))
         {
             string name = Path.GetFileName(entry);
-            if (string.Equals(name, FolderName, StringComparison.OrdinalIgnoreCase)) return name;
+            if (string.Equals(name, FolderName, StringComparison.OrdinalIgnoreCase) || string.Equals(name, "Logs", StringComparison.OrdinalIgnoreCase)) return name;
             string existing = Path.Combine(appFolder, name);
             if (Directory.Exists(entry) ? File.Exists(existing) : Directory.Exists(existing)) return name;
         }
