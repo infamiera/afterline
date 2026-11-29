@@ -32,11 +32,11 @@ Studio opens when you need it and can stay open after you close Afterline.
 ## Getting started
 
 1. Download the Windows x64 ZIP from [Releases](https://github.com/infamiera/afterline/releases).
-2. Extract the whole ZIP into a folder where you want to keep the app.
+2. Extract the ZIP, then move both exe files (`Afterline.exe` and `Afterline Studio.exe`) to a folder where you want to keep them.
 3. Run `Afterline.exe` and follow the first-launch setup.
 4. Start FiveM. Use **Photo Studio** in Afterline to open the editor.
 
-Extract the ZIP anywhere and move the two exe files wherever you like. Keep `Afterline Studio.exe` beside `Afterline.exe` so the Studio button works, and use a folder you can write to so updates can be installed.
+Keep the two exe files together so the Studio button works, and use a folder you can write to so updates can be installed.
 
 ## Updates
 
