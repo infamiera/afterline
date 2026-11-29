@@ -22,16 +22,18 @@ internal static class PrivateProfileStartup
                     "Afterline.Private.Test","profile-location.json");
                 string? selection=null;
                 FirstRunChoices? firstRun=null;
-                if(!File.Exists(locator)&&!File.Exists(locator+".tmp"))
+                // A pointer file means an existing profile that keeps working exactly as before. Without one, the profile lives in the
+                // Data folder next to the program, and the setup runs only when that folder has no profile yet.
+                bool pointer=PrivateProfileLocator.HasPointer(locator);
+                if(!pointer&&!PrivateProfileLocator.BesideProfileExists(AppFolder.Root))
                 {
                     // First launch: the setup collects the choices; nothing is created until the user presses Start Afterline.
                     var setup=new FirstRunWindow(AppFolder.Root);
                     setup.ShowDialog();
                     firstRun=setup.Result;
                     if(firstRun is null){app.Shutdown();return;}
-                    selection=firstRun.DataFolder;
                 }
-                profile=await Task.Run(()=>PrivateProfileLocator.Resolve(locator,()=>selection));
+                profile=await Task.Run(()=>pointer?PrivateProfileLocator.Resolve(locator,()=>selection):PrivateProfileLocator.OpenBeside(AppFolder.Root));
                 if(profile is null){app.Shutdown();return;}
                 PrivateProfileRuntime.Select(profile);
                 if(firstRun is not null)WhatsNew.MarkSeen(profile,PrivateCaptureWindow.CurrentVersionText());

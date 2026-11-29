@@ -13,8 +13,9 @@ internal sealed partial class PrivateCaptureWindow
         if (choices.MinimizeToTray != _minimizeToTray) SetMinimizeToTray(choices.MinimizeToTray);
         if (choices.CaptureAuto != _captureAutoSaved) SetCaptureAuto(choices.CaptureAuto);
         if (choices.ScreenshotsOn) SetScreenshotsEnabled(true);
+        // A profile next to the program uses the Screen Capture folder next to the program without saving a path, so it follows the program folder.
         if (!string.Equals(choices.ScreenshotFolder, _settings.ScreenshotFolder, StringComparison.OrdinalIgnoreCase)
-            && ScreenshotFolderPreference.IsUsable(choices.ScreenshotFolder) && !_shotFolderBlocked && _leanSession.PrivateProfile is { } profile)
+            && ScreenshotFolderPreference.IsUsable(choices.ScreenshotFolder) && !_shotFolderBlocked && _leanSession.PrivateProfile is { BesideProgram: false } profile)
         {
             try { ScreenshotFolderPreference.Save(profile, choices.ScreenshotFolder); _settings.ScreenshotFolder = choices.ScreenshotFolder; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException) { }

@@ -253,6 +253,18 @@ internal static class UpdateFixtures
         outcome = UpdateApplier.Apply(app, () => throw new IOException("must not start the new program"), () => oldStarted = true);
         Check(outcome == UpdateOutcome.NotStarted && oldStarted && Snapshot(app, true) == appBefore, "a package folder named Logs is refused and the user's Logs folder is untouched");
         UpdateApplier.StartupClean(app, () => false, false);
+        foreach (string userName in new[] { "Data", "Screen Capture" })
+        {
+            ResetApp(app); AddUserFolders(app);
+            appBefore = Snapshot(app);
+            Stage(app, "9.0.0");
+            Directory.CreateDirectory(Path.Combine(app, ".update", "staging", "Afterline-9.0.0-Windows-x64", userName));
+            oldStarted = false;
+            outcome = UpdateApplier.Apply(app, () => throw new IOException("must not start the new program"), () => oldStarted = true);
+            Check(outcome == UpdateOutcome.NotStarted && oldStarted && Snapshot(app, true) == appBefore, "a package folder named " + userName + " is refused and the user's folder is untouched");
+            UpdateApplier.StartupClean(app, () => false, false);
+        }
+        UpdateApplier.StartupClean(app, () => false, false);
 
         // A helper that is still running keeps its folder; an unconfirmed rollback copy is never deleted
         ResetApp(app);
@@ -275,7 +287,8 @@ internal static class UpdateFixtures
     private static void AddUserFolders(string app)
     {
         string month = Path.Combine(app, "Logs", "2026", "11 - November");
-        Directory.CreateDirectory(month); Directory.CreateDirectory(Path.Combine(app, "Screen Capture"));
+        Directory.CreateDirectory(month); Directory.CreateDirectory(Path.Combine(app, "Screen Capture")); Directory.CreateDirectory(Path.Combine(app, "Data", "Data"));
+        File.WriteAllText(Path.Combine(app, "Data", "private-profile.json"), "marker");
         File.WriteAllText(Path.Combine(month, "Chatlog 29-November-2026.txt"), "my chat line");
         File.WriteAllText(Path.Combine(app, "Logs", "2019-note.txt"), "old year");
         File.WriteAllText(Path.Combine(app, "Screen Capture", "shot.png"), "image");

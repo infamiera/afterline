@@ -24,6 +24,7 @@ internal sealed partial class PrivateCaptureWindow
         var saved = ScreenshotFolderPreference.Load(profile, out string warning);
         if (warning.Length != 0) { _shotFolderBlocked = true; ShowNotice(warning); }
         if (saved is not null) _settings.ScreenshotFolder = saved.Path;
+        else if (profile.BesideProgram) _settings.ScreenshotFolder = FirstRunChecks.ScreenshotFolderFor(AppFolder.Root);
         if (profile.ArchiveRootWarning.Length != 0) ShowNotice(profile.ArchiveRootWarning);
     }
 
@@ -35,7 +36,7 @@ internal sealed partial class PrivateCaptureWindow
         try { chosen = FolderPicker(profile.ArchiveRoot); }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { SettingNotice("logsFolder", "Could not open the folder picker."); return; }
         if (chosen is null) return;
-        bool useDefault = Path.IsPathFullyQualified(chosen) && PrivateProfile.Same(chosen, profile.DefaultArchiveRoot);
+        bool useDefault = Path.IsPathFullyQualified(chosen) && PrivateProfile.Same(chosen, profile.BesideProgram ? ArchiveRootPreference.LogsBesideProgram : profile.DefaultArchiveRoot);
         if (!useDefault && ArchiveRootPreference.Validate(profile, chosen) is { } problem) { SettingNotice("logsFolder", problem); return; }
         string target = useDefault ? "" : PrivateProfile.Full(chosen);
         string future = ArchiveRootPreference.PendingRequest(profile) ?? profile.ExternalArchiveRoot ?? "";

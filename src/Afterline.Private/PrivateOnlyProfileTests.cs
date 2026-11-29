@@ -132,6 +132,37 @@ internal static class PrivateOnlyProfileTests
                 Check(Afterline.Services.WhatsNew.Take(seenProfile,"2.0.0",changelogSample) is null&&Afterline.Services.WhatsNew.LoadSeen(seenProfile)=="2.0.1","An older version must not show anything or lower the record");
                 Check(Afterline.Services.WhatsNew.Take(seenProfile,"2.0.2",changelogSample) is null&&Afterline.Services.WhatsNew.LoadSeen(seenProfile)=="2.0.2","A version without an entry shows nothing but is recorded");
             }
+            // A profile next to the program: its marker holds "." so the whole program folder can be moved.
+            static void CopyTree(string from,string to){Directory.CreateDirectory(to);foreach(string f in Directory.GetFiles(from))File.Copy(f,Path.Combine(to,Path.GetFileName(f)),true);foreach(string d in Directory.GetDirectories(from))CopyTree(d,Path.Combine(to,Path.GetFileName(d)));}
+            string progA=New("ProgramA"),progB=New("ProgramB");
+            Afterline.Services.AppFolder.TestRoot=progA;
+            try
+            {
+                Directory.CreateDirectory(progA);
+                string besideData=Path.Combine(progA,"Data"),besideId;
+                Check(!Afterline.Services.PrivateProfileLocator.BesideProfileExists(progA),"No profile exists next to a new program folder");
+                using(var beside=Afterline.Services.PrivateProfileLocator.OpenBeside(progA))
+                {
+                    besideId=beside.Id;
+                    Check(beside.BesideProgram&&beside.Root==besideData&&File.ReadAllText(Path.Combine(besideData,"private-profile.json")).Contains("\".\""),"A profile next to the program stores a relative root in its marker");
+                    Check(beside.ExternalArchiveRoot==Path.Combine(progA,"Logs")&&File.Exists(Path.Combine(progA,"Logs",ArchiveRootPreference.MarkerName)),"A profile next to the program logs into the Logs folder next to the program");
+                    Check(!Directory.Exists(Path.Combine(progA,"Screen Capture")),"The screenshot folder is created only when it is used");
+                }
+                Check(Afterline.Services.PrivateProfileLocator.BesideProfileExists(progA),"The profile next to the program is found again");
+                using(var again=Afterline.Services.PrivateProfileLocator.OpenBeside(progA))Check(again.Id==besideId,"Opening again must use the same profile");
+                Refused(()=>{using var wrong=PrivateProfile.Open(besideData);},"A relative marker must be refused for a profile that is not next to the program");
+                // Moving the whole program folder keeps everything working
+                CopyTree(progA,progB);Directory.Delete(progA,true);
+                Afterline.Services.AppFolder.TestRoot=progB;
+                using(var moved=Afterline.Services.PrivateProfileLocator.OpenBeside(progB))
+                    Check(moved.Id==besideId&&moved.ExternalArchiveRoot==Path.Combine(progB,"Logs")&&moved.Root==Path.Combine(progB,"Data"),"A moved program folder opens the same profile and logs next to the moved program");
+                // A folder named Data that is not Afterline's own is never adopted
+                string foreignProgram=New("ForeignProgram");Directory.CreateDirectory(Path.Combine(foreignProgram,"Data"));File.WriteAllText(Path.Combine(foreignProgram,"Data","mine.txt"),"keep");
+                Refused(()=>{using var p=Afterline.Services.PrivateProfileLocator.OpenBeside(foreignProgram);},"A Data folder that is not Afterline's own must be refused");
+                Check(File.ReadAllText(Path.Combine(foreignProgram,"Data","mine.txt"))=="keep","A refused Data folder is left untouched");
+                Check(Afterline.Services.PrivateProfileLocator.HasPointer(Path.Combine(progB,"no-pointer.json"))==false&&!Directory.GetFiles(progB,"*.json",SearchOption.TopDirectoryOnly).Any(),"A profile next to the program never writes a pointer file");
+            }
+            finally{Afterline.Services.AppFolder.TestRoot=null;}
             string? embeddedChangelog=Afterline.Services.WhatsNew.EmbeddedText();
             Check(embeddedChangelog is not null&&Afterline.Services.WhatsNew.Parse(embeddedChangelog,Afterline.PrivateCaptureWindow.CurrentVersionText()) is not null,"CHANGELOG.md must have an entry for the version being built");
             using var other=PrivateProfile.Open(New("Other"));
