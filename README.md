@@ -36,7 +36,7 @@ Studio opens when you need it and can stay open after you close Afterline.
 3. Run `Afterline.exe` and follow the first-launch setup.
 4. Start FiveM. Use **Photo Studio** in Afterline to open the editor.
 
-Keep the `Studio` folder and the other included files beside `Afterline.exe`. Store the app in a writable folder so updates can be installed.
+Keep the `app` and `Studio` folders and the other included files beside `Afterline.exe`. Store the app in a writable folder so updates can be installed.
 
 ## Updates
 
