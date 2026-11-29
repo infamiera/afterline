@@ -25,7 +25,7 @@ internal sealed partial class PrivateCaptureWindow
 
     // Replaced in tests.
     internal ReleaseUpdater UpdateClient = new();
-    internal string UpdateAppFolder = AppContext.BaseDirectory;
+    internal string UpdateAppFolder = AppFolder.Root;
     internal Func<string> UpdateCurrentVersion = CurrentVersionText;
     internal Func<UpdateRelease, bool> ConfirmUpdateRestart = release =>
         MessageBox.Show("Afterline " + release.Version + " is ready.\n\nRestart now to finish the update? Capture pauses for a few seconds.", "Afterline update", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
@@ -34,7 +34,7 @@ internal sealed partial class PrivateCaptureWindow
     {
         try
         {
-            string app = Path.TrimEndingDirectorySeparator(Path.GetFullPath(AppContext.BaseDirectory));
+            string app = Path.TrimEndingDirectorySeparator(Path.GetFullPath(AppFolder.Root));
             Process.Start(new ProcessStartInfo(Path.Combine(stagedRoot, "Afterline.exe"), "--apply-update " + Environment.ProcessId + " \"" + app + "\"") { UseShellExecute = false, WorkingDirectory = stagedRoot });
             return true;
         }

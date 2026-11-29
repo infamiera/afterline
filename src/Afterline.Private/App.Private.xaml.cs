@@ -32,7 +32,7 @@ public partial class App : Application
             try
             {
                 string root=Path.GetFullPath(e.Args[1]);if(Directory.Exists(root)){Shutdown(1);return;}Directory.CreateDirectory(root);
-                var setup=new FirstRunWindow(AppContext.BaseDirectory);setup.ShowDialog();
+                var setup=new FirstRunWindow(AppFolder.Root);setup.ShowDialog();
                 File.WriteAllText(Path.Combine(root,"RESULT.txt"),setup.Result is null?"Closed without starting.":"Start pressed: "+setup.Result);
                 Shutdown(0);
             }
