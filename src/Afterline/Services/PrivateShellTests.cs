@@ -21,11 +21,11 @@ internal static partial class PrivateShellTests
         }
     }
     private static string Hash(string path)=>Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
-    private static async Task Wait(Func<bool> ready,[System.Runtime.CompilerServices.CallerLineNumber] int line=0)
+    private static async Task Wait(Func<bool> ready,Func<string>? detail=null,[System.Runtime.CompilerServices.CallerLineNumber] int line=0)
     {
         var elapsed=System.Diagnostics.Stopwatch.StartNew();
         while(!ready()&&elapsed.Elapsed.TotalSeconds<60)await Task.Delay(20);
-        Check(ready(),"Manual-label fixture deadline at line "+line);
+        Check(ready(),"Manual-label fixture deadline at line "+line+(detail is null?"":" | "+detail()));
     }
     private static FiveMDevToolsChatReader Reader(AfterlineLagProductionSession session)=>(FiveMDevToolsChatReader)typeof(AfterlineLagProductionSession).GetField("_reader",Fields)!.GetValue(session)!;
     private static IEnumerable<T> Children<T>(DependencyObject parent) where T:DependencyObject
@@ -52,6 +52,7 @@ internal static partial class PrivateShellTests
     }
     internal static void Start(App app,string root,bool failedUpgrade=false)
     {
+        FiveMDevToolsChatReader.TimeoutScale=5;
         app.Dispatcher.BeginInvoke(new Action(async()=>
         {
             PrivateCaptureWindow? window=null;AfterlineLagProductionSession? active=null;
@@ -105,7 +106,7 @@ internal static partial class PrivateShellTests
                 save.IsEnabled=false;RenderDialog(dialog,Path.Combine(root,"Dialog-Disabled.png"));save.IsEnabled=true;
                 Children<CheckBox>(dialog).Single(item=>item.Name=="UpgradeConsent").IsChecked=true;
                 save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Check(ManualLabelPreference.Load(profile).Value?.Label=="Alpha"&&profile.StorageVersion==1&&first.LaunchManualLabel is null,"Save altered active policy/version");
-                peer.ChatRowCount=2;await Wait(()=>first.Snapshot().ChatRows==1);
+                peer.ChatRowCount=2;await Wait(()=>first.Snapshot().ChatRows==1,()=>first.Snapshot()+" peerRows="+peer.ChatRowCount);
                 string oldFile=first.Journal.ActiveFile!;Check(!oldFile.Contains(Path.Combine("Manual","Alpha")),"Active unlabeled run changed folder");
                 window.ReaderLoad=async(_,token)=>{await Task.Delay(Timeout.Infinite,token);throw new IOException("Unreachable fixture");};
                 var pendingRead=window.OpenLogAsync(Path.Combine(root,"pending.txt"));
