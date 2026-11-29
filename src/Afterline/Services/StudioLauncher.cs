@@ -9,16 +9,16 @@ internal static class StudioLauncher
     {
         try
         {
-            string folder=Path.Combine(Path.GetFullPath(baseDirectory),"Studio");
+            string folder=Path.GetFullPath(baseDirectory);
             string executable=Path.Combine(folder,"Afterline Studio.exe");
             if(!(exists??File.Exists)(executable))
-                return "Studio is missing. Place the full extracted Studio package in the Studio folder beside Afterline, then try Open Studio again.";
+                return "Afterline Studio.exe was not found. Put it in the same folder as Afterline.exe, then try Open Studio again.";
             var info=new ProcessStartInfo(executable){WorkingDirectory=folder,UseShellExecute=false};
             if(start is not null)start(info);
-            else {using var process=Process.Start(info);if(process is null)return "Studio could not be started. Check its extracted files and try again.";}
+            else {using var process=Process.Start(info);if(process is null)return "Studio could not be started. Try again.";}
             return null;
         }
         catch(Exception ex) when(ex is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InvalidOperationException)
-        {return "Studio could not be started. Check that its full package is extracted in the Studio folder beside Afterline, then try again.";}
+        {return "Studio could not be started. Check that Afterline Studio.exe is in the same folder as Afterline.exe, then try again.";}
     }
 }

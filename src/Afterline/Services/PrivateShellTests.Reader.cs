@@ -32,7 +32,7 @@ internal static partial class PrivateShellTests
         Check(missing is not null&&starts==0&&probes==1,"Missing Studio launched or searched extra paths");
         string? started=StudioLauncher.TryOpen(root,info=>
         {
-            starts++;Check(info.FileName==Path.Combine(root,"Studio","Afterline Studio.exe")&&info.WorkingDirectory==Path.Combine(root,"Studio")&&!info.UseShellExecute&&info.ArgumentList.Count==0&&info.Arguments.Length==0,"Studio launch command changed");
+            starts++;Check(info.FileName==Path.Combine(root,"Afterline Studio.exe")&&info.WorkingDirectory==root&&!info.UseShellExecute&&info.ArgumentList.Count==0&&info.Arguments.Length==0,"Studio launch command changed");
         },_=>true);
         Check(started is null&&starts==1,"Studio launch request failed");
         string? failed=StudioLauncher.TryOpen(root,_=>throw new System.ComponentModel.Win32Exception(5),_=>true);
@@ -135,7 +135,7 @@ internal static partial class PrivateShellTests
         Check(window.ConnectionText.ToolTip is null&&window.ConnectionText.Text.Length<=30&&!window.ConnectionText.Text.Contains(Environment.NewLine),"The status must be only a short state word.");
         string native=Path.Combine(Path.GetDirectoryName(root)!,"NativeChild");
         Check(StudioLauncher.TryOpen(native) is null,"Native Studio fixture failed to launch");
-        await Wait(()=>File.Exists(Path.Combine(native,"Studio","Studio-launch-marker.txt")));
+        await Wait(()=>File.Exists(Path.Combine(native,"Studio-launch-marker.txt")));
         int prior=calls;await Task.Delay(1000);Check(calls==prior,"Studio relaunched during idle");
         File.WriteAllText(Path.Combine(root,"STUDIO_RESULT.txt"),"PASS startup/20-second idle no launch; explicit UI missing/success; fixed path/no arguments/no shell; OS failure; native generated child; no idle relaunch");
         window.LocalPackagePicker=()=>null;await window.CheckLocalPackageAsync();
