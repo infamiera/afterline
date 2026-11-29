@@ -23,7 +23,7 @@ foreach($group in @('Capture','Studio')){
         $owned=Start-Process -FilePath $exe -ArgumentList @($flag,('"'+$root+'"')) -PassThru -WindowStyle Hidden
         if(-not $owned.WaitForExit(180000)){$owned.Kill();throw "Owned $group/$mode fixture timed out."}
         [IO.File]::WriteAllText((Join-Path $root 'ExitCode.txt'),[string]$owned.ExitCode)
-        if($owned.ExitCode -ne 0){throw "$group/$mode failed; inspect $root"}
+        if($owned.ExitCode -ne 0){Write-Output "Exit code $($owned.ExitCode)";foreach($note in Get-ChildItem -LiteralPath $root -Filter *.txt -ErrorAction SilentlyContinue){Write-Output "== $($note.Name)";Get-Content -LiteralPath $note.FullName -TotalCount 20};throw "$group/$mode failed; inspect $root"}
         $results += [pscustomobject]@{Group=$group;Mode=$mode;ExitCode=$owned.ExitCode}
         $results|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $evidence 'Results.json') -Encoding utf8
         Write-Output "$group/$mode PASS"

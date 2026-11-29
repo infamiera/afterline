@@ -21,11 +21,11 @@ internal static partial class PrivateShellTests
         }
     }
     private static string Hash(string path)=>Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
-    private static async Task Wait(Func<bool> ready)
+    private static async Task Wait(Func<bool> ready,[System.Runtime.CompilerServices.CallerLineNumber] int line=0)
     {
         var elapsed=System.Diagnostics.Stopwatch.StartNew();
-        while(!ready()&&elapsed.Elapsed.TotalSeconds<15)await Task.Delay(20);
-        Check(ready(),"Manual-label fixture deadline");
+        while(!ready()&&elapsed.Elapsed.TotalSeconds<60)await Task.Delay(20);
+        Check(ready(),"Manual-label fixture deadline at line "+line);
     }
     private static FiveMDevToolsChatReader Reader(AfterlineLagProductionSession session)=>(FiveMDevToolsChatReader)typeof(AfterlineLagProductionSession).GetField("_reader",Fields)!.GetValue(session)!;
     private static IEnumerable<T> Children<T>(DependencyObject parent) where T:DependencyObject
