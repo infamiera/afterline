@@ -23,18 +23,21 @@ internal static class ProgramFolderMove
         int changed = 0;
         if (old.Length > 0 && Path.IsPathFullyQualified(old))
         {
-            string Move(string path)
-            {
-                if (!path.StartsWith(old + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return path;
-                changed++;
-                return current + path.Substring(old.Length);
-            }
+            string Move(string path) => path.StartsWith(old + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ? current + path.Substring(old.Length) : path;
             var shelf = LogShelf.Load(profile, out string shelfWarning);
-            if (shelfWarning.Length == 0 && (shelf.Recent.Any(p => Move(p) != p) || shelf.Pinned.Any(p => Move(p) != p)))
+            int shelfChanges = shelf.Recent.Count(p => Move(p) != p) + shelf.Pinned.Count(p => Move(p) != p);
+            if (shelfWarning.Length == 0 && shelfChanges > 0)
+            {
+                changed += shelfChanges;
                 LogShelf.Save(profile, shelf with { Recent = shelf.Recent.Select(Move).ToList(), Pinned = shelf.Pinned.Select(Move).ToList() });
+            }
             var book = LogBookmarks.Load(profile, out string bookWarning);
-            if (bookWarning.Length == 0 && book.Logs.Any(l => Move(l.Path) != l.Path))
+            int bookChanges = book.Logs.Count(l => Move(l.Path) != l.Path);
+            if (bookWarning.Length == 0 && bookChanges > 0)
+            {
+                changed += bookChanges;
                 LogBookmarks.Save(profile, book with { Logs = book.Logs.Select(l => l with { Path = Move(l.Path) }).ToList() });
+            }
         }
         PrivateProfile.WriteAtomic(file, new Record(1, current));
         return changed;
