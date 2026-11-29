@@ -381,6 +381,12 @@ internal static partial class PrivateShellTests
         Check(fakeRegistry.Value is null,"Turning Start with Windows off should remove the entry.");
         fakeRegistry.Fail=true;window.SettingsStartWithWindowsCheck.IsChecked=true;
         Check(window.SettingsStartWithWindowsCheck.IsChecked==false&&fakeRegistry.Value is null,"A registry failure should put the box back and write nothing.");
+        fakeRegistry.Fail=false;fakeRegistry.Set("\"D:\\Old Place\\Afterline.exe\"");window.StartupFileExists=_=>false;
+        Check(window.RepointStartupEntry()&&fakeRegistry.Value=="\"C:\\Test Folder\\Afterline.exe\"","A startup entry for a moved copy should be repointed.");
+        fakeRegistry.Set("\"D:\\Other\\Afterline.exe\"");window.StartupFileExists=_=>true;
+        Check(!window.RepointStartupEntry()&&fakeRegistry.Value=="\"D:\\Other\\Afterline.exe\"","A startup entry for a copy that still exists must stay.");
+        fakeRegistry.Remove();Check(!window.RepointStartupEntry()&&fakeRegistry.Value is null,"No entry means nothing to repoint.");
+        window.StartupFileExists=System.IO.File.Exists;
         fakeRegistry.Fail=false;
         window.SettingsStartMinimizedCheck!.IsChecked=true;window.SettingsMinimizeToTrayCheck!.IsChecked=true;window.SaveDraft();
         Check(StartupPreference.Load(window.ViewProfile!,out string startupWarning) is {StartMinimized:true,MinimizeToTray:true}&&startupWarning.Length==0,"Start minimized and Minimize to tray should be saved.");
