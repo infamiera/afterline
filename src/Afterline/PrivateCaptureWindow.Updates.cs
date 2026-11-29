@@ -190,12 +190,12 @@ internal sealed partial class PrivateCaptureWindow
 
     private static bool StudioRunningFrom(string appFolder)
     {
-        string studio = Path.Combine(Path.GetFullPath(appFolder), "Studio") + Path.DirectorySeparatorChar;
+        string studio = Path.Combine(Path.GetFullPath(appFolder), "Afterline Studio.exe");
         foreach (var process in Process.GetProcessesByName("Afterline Studio"))
         {
             using (process)
             {
-                try { if (process.MainModule?.FileName.StartsWith(studio, StringComparison.OrdinalIgnoreCase) == true) return true; }
+                try { if (string.Equals(process.MainModule?.FileName, studio, StringComparison.OrdinalIgnoreCase)) return true; }
                 catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException) { return true; }
             }
         }
