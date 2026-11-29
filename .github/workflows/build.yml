@@ -1,0 +1,43 @@
+name: Build and check
+on:
+  workflow_dispatch:
+  workflow_call:
+  pull_request:
+    branches: [main]
+    paths: ['src/**', 'build/**', 'Afterline.sln', '.github/workflows/**']
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '8.0.x'
+      - name: Publish both apps
+        shell: pwsh
+        run: ./build/Publish.ps1 -Destination "$env:RUNNER_TEMP/publish"
+      - name: Check packaged apps
+        shell: pwsh
+        run: |
+          $folder = @(Get-ChildItem "$env:RUNNER_TEMP/publish" -Directory)
+          if ($folder.Count -ne 1) { throw 'Expected one package folder.' }
+          ./build/Check.ps1 -PackageFolder $folder[0].FullName -EvidenceFolder "$env:RUNNER_TEMP/checks"
+      - name: Create ZIP and checksum
+        shell: pwsh
+        run: |
+          $folder = @(Get-ChildItem "$env:RUNNER_TEMP/publish" -Directory)
+          ./build/Package.ps1 -PackageFolder $folder[0].FullName -EvidenceFolder "$env:RUNNER_TEMP/checks" -Destination "$env:RUNNER_TEMP/assets"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: afterline-package
+          path: ${{ runner.temp }}/assets/*
+          if-no-files-found: error
+          retention-days: 7

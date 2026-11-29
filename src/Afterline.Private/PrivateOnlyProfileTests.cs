@@ -1,0 +1,192 @@
+// Copyright (c) 2026 infamiera. All rights reserved. See LICENSE.
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Windows;
+using Afterline.Models;
+
+namespace Afterline.Services;
+
+// Explicit workspace fixtures only; never resolves the real AppData locator,
+// registers input, detects game processes or accesses a real game endpoint.
+internal static class PrivateOnlyProfileTests
+{
+    private static void Check(bool value,string message){if(!value)throw new InvalidOperationException(message);}
+    private static async Task Wait(Func<bool> ready)
+    {
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        while(!ready()&&clock.Elapsed.TotalSeconds<10)await Task.Delay(20);
+        Check(ready(),"Private fixture condition exceeded deadline");
+    }
+    private static void Root(string root)=>typeof(AfterlineLagDiagnostics).GetProperty(nameof(AfterlineLagDiagnostics.ProfileRoot),BindingFlags.NonPublic|BindingFlags.Static)!.SetValue(null,root);
+    private static string Hash(string path)=>Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
+    private static void Refused(Action action,string message)
+    {
+        bool refused=false;
+        try{action();}catch(Exception ex)when(ex is IOException or JsonException or InvalidOperationException or UnauthorizedAccessException or ArgumentException){refused=true;}
+        Check(refused,message);
+    }
+    private static void RejectOpen(string folder)=>Refused(()=>{using var invalid=PrivateProfile.Open(folder);},"Invalid profile was accepted");
+    private static void Save(string file,object value)=>File.WriteAllText(file,JsonSerializer.Serialize(value));
+    private static void ArchiveRootChecks(string root,List<string> passed)
+    {
+        // Short disposable path under Temp: the custom folder limit is 200 characters and the report folders are longer.
+        string cases=Path.Combine(Path.GetTempPath(),"afl-ar-"+Guid.NewGuid().ToString("N")[..8]);Directory.CreateDirectory(cases);
+        try{ArchiveRootCasesRun(root,cases,passed);}finally{try{string link=Path.Combine(cases,"Junction");if(Directory.Exists(link))Directory.Delete(link,false);Directory.Delete(cases,true);}catch(Exception ex)when(ex is IOException or UnauthorizedAccessException){}}
+    }
+    private static void ArchiveRootCasesRun(string root,string cases,List<string> passed)
+    {
+        string New(string name)=>Path.Combine(cases,name);
+        string ext=New("ExternalLogs"),home=New("Profile"),id;Directory.CreateDirectory(ext);
+        string manifest(string profileHome)=>Path.Combine(profileHome,"Data","archive-root.json");
+        using(var profile=PrivateProfile.Open(home))
+        {
+            id=profile.Id;
+            Check(profile.ArchiveRoot==profile.DefaultArchiveRoot&&profile.ExternalArchiveRoot is null&&profile.ArchiveRootWarning.Length==0,"A new profile must use its own logs folder");
+            Check(ArchiveRootPreference.Validate(profile,"relative\\path") is not null&&ArchiveRootPreference.Validate(profile,@"\\server\share\logs") is not null&&ArchiveRootPreference.Validate(profile,Path.GetPathRoot(root)!) is not null,"Relative, network and drive-root folders must be refused");
+            Check(ArchiveRootPreference.Validate(profile,Path.Combine(home,"Data")) is not null&&ArchiveRootPreference.Validate(profile,Path.Combine(AppContext.BaseDirectory,"Logs")) is not null&&ArchiveRootPreference.Validate(profile,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"Temp")) is not null,"Folders inside the profile, the app or Windows must be refused");
+            Check(ArchiveRootPreference.Validate(profile,New("Missing")) is not null,"A missing folder must be refused");
+            string target=New("JunctionTarget"),link=New("Junction");Directory.CreateDirectory(target);
+            using(var mk=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe","/c mklink /J \""+link+"\" \""+target+"\""){CreateNoWindow=true,UseShellExecute=false})!)mk.WaitForExit();
+            if(Directory.Exists(link))Check(ArchiveRootPreference.Validate(profile,link) is not null,"A folder behind a junction must be refused");
+            string foreign=New("ForeignLogs");Directory.CreateDirectory(foreign);Save(Path.Combine(foreign,ArchiveRootPreference.MarkerName),new ArchiveRootPreference.Marker(1,"Afterline.ArchiveRoot",Guid.NewGuid().ToString("N")));
+            Check(ArchiveRootPreference.Validate(profile,foreign) is not null,"A folder marked for another profile must be refused");
+            Check(ArchiveRootPreference.Validate(profile,ext) is null,"A normal local folder should be accepted: "+ArchiveRootPreference.Validate(profile,ext));
+            ArchiveRootPreference.SetRequest(profile,ext);
+            Check(profile.ArchiveRoot==profile.DefaultArchiveRoot,"A request must not switch the folder while the profile is open");
+        }
+        passed.Add("Custom logs folder validation refuses unsafe folders and a request never switches live");
+        using(var applied=PrivateProfile.Open(home,id))
+        {
+            Check(PrivateProfile.Same(applied.ArchiveRoot,ext)&&applied.ArchiveRootWarning.Length==0&&File.Exists(Path.Combine(ext,ArchiveRootPreference.MarkerName))&&Directory.Exists(applied.DefaultArchiveRoot),"The requested folder should be applied at the next open with a marker");
+            applied.CheckOwnedPath(Path.Combine(ext,"2026","log.txt"));applied.CheckOwnedPath(Path.Combine(home,"Data","x.json"));
+            Refused(()=>applied.CheckOwnedPath(Path.Combine(cases,"Elsewhere","x.txt")),"A path outside both roots was accepted");
+            ArchiveRootPreference.SetRequest(applied,"");
+        }
+        using(var reset=PrivateProfile.Open(home,id)){Check(reset.ExternalArchiveRoot is null&&PrivateProfile.Same(reset.ArchiveRoot,Path.Combine(home,"Chatlogs")),"An empty request should return to the profile folder");ArchiveRootPreference.SetRequest(reset,ext);}
+        string note=Path.Combine(home,"Data","Active Sessions","note.txt");File.WriteAllText(note,"unfinished");
+        using(var waiting=PrivateProfile.Open(home,id)){Check(waiting.ExternalArchiveRoot is null&&waiting.ArchiveRootWarning.Contains("recovery"),"A change must wait while recovery data exists");}
+        File.Delete(note);
+        using(var later=PrivateProfile.Open(home,id))Check(PrivateProfile.Same(later.ArchiveRoot,ext),"The waiting change should apply once recovery is clear");
+        passed.Add("A logs folder change applies only at open, only when no recovery data exists, and can be reset");
+        string saved=File.ReadAllText(manifest(home));
+        File.WriteAllText(manifest(home),saved.Replace(Path.GetFileName(ext),"Tampered"));
+        using(var tampered=PrivateProfile.Open(home,id))Check(tampered.ExternalArchiveRoot is null&&tampered.ArchiveRootWarning.Length>0,"A changed manifest must fall back to the profile folder with a warning");
+        File.WriteAllText(manifest(home),saved);
+        string moved=New("ExternalLogsMoved");Directory.Move(ext,moved);
+        using(var missing=PrivateProfile.Open(home,id))Check(missing.ExternalArchiveRoot is null&&missing.ArchiveRootWarning.Contains("not available"),"A missing custom folder must fall back with a warning");
+        Directory.Move(moved,ext);
+        string markerFile=Path.Combine(ext,ArchiveRootPreference.MarkerName),markerOriginal=File.ReadAllText(markerFile);
+        Save(markerFile,new ArchiveRootPreference.Marker(1,"Afterline.ArchiveRoot",Guid.NewGuid().ToString("N")));
+        using(var foreignMarker=PrivateProfile.Open(home,id))Check(foreignMarker.ExternalArchiveRoot is null&&foreignMarker.ArchiveRootWarning.Length>0,"A folder claimed by another profile must not be used");
+        File.WriteAllText(markerFile,markerOriginal);
+        using(var restored=PrivateProfile.Open(home,id))Check(PrivateProfile.Same(restored.ArchiveRoot,ext)&&restored.ArchiveRootWarning.Length==0,"The custom folder should be used again once it is valid");
+        passed.Add("Tampered manifest, missing folder and foreign marker fall back to the profile folder with a warning; the folder is used again when valid");
+    }
+    private static async Task Guards(string root,List<string> passed)
+    {
+        string cases=Path.Combine(root,"Cases");Directory.CreateDirectory(cases);
+        string New(string name)=>Path.Combine(cases,name);
+        Check(PrivateProfileLocator.Resolve(New("canceled.json"),()=>null) is null&&!File.Exists(New("canceled.json")),"Canceled selector wrote a locator");
+        passed.Add("Canceled first selection has no profile or locator side effect");
+        string foreign=New("Foreign");Directory.CreateDirectory(foreign);File.WriteAllText(Path.Combine(foreign,"keep.txt"),"foreign");RejectOpen(foreign);
+        RejectOpen(Path.GetPathRoot(root)!);
+        RejectOpen(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Afterline"));
+        passed.Add("Foreign nonempty, drive-root and legacy paths refused without adoption");
+        string owned=New("Owned");string id;
+        using(var profile=PrivateProfile.Open(owned))
+        {
+            id=profile.Id;
+            Refused(()=>{using var duplicate=PrivateProfile.Open(Path.Combine(owned,"."));},"Alias bypassed profile ownership");
+            using var other=PrivateProfile.Open(New("Other"));
+            Check(profile.OwnsLease&&other.OwnsLease&&profile.Id!=other.Id,"Independent profiles share ownership");
+        }
+        using(var reopened=PrivateProfile.Open(owned,id))Check(reopened.Id==id,"Owned profile did not reopen");
+        passed.Add("Root aliases cannot duplicate ownership; independent roots and release/reopen work");
+        string marker=Path.Combine(owned,"private-profile.json"),original=File.ReadAllText(marker);
+        Save(marker,new PrivateProfile.Marker(2,"Afterline.Private.Lean.Test",id,owned));string damaged=Hash(marker);RejectOpen(owned);Check(Hash(marker)==damaged,"Newer marker overwritten");
+        File.WriteAllText(marker,"{");RejectOpen(owned);Check(File.ReadAllText(marker)=="{","Corrupt marker overwritten");
+        File.WriteAllText(marker,original);File.WriteAllText(marker+".tmp","interrupted");RejectOpen(owned);File.Delete(marker+".tmp");
+        string config=Path.Combine(owned,"Data","lean-profile.json"),configOriginal=File.ReadAllText(config);
+        Save(config,new PrivateProfile.Configuration(1,id,"../Other","Chatlogs"));RejectOpen(owned);File.WriteAllText(config,configOriginal);
+        passed.Add("Newer/corrupt/temporary marker and escaping config retain bytes and refuse startup");
+        string locator=New("offline.json");Save(locator,new PrivateProfileLocator.Location(1,id,New("Unavailable")));string locatorHash=Hash(locator);
+        Refused(()=>PrivateProfileLocator.Resolve(locator,()=>throw new Exception("Fallback selector called")),"Offline root accepted");
+        Check(Hash(locator)==locatorHash&&!Directory.Exists(New("Unavailable")),"Offline pointer fell back");
+        File.WriteAllText(locator+".tmp","interrupted");Refused(()=>PrivateProfileLocator.Resolve(locator,()=>null),"Temporary locator accepted");
+        passed.Add("Unavailable root and interrupted locator retain evidence without fallback");
+        string atomic=New("atomic.json");File.WriteAllText(atomic,"original");
+        Refused(()=>PrivateProfile.WriteAtomic(atomic,new{Value=2},()=>throw new IOException("injected before publication")),"Atomic interruption ignored");
+        Check(File.ReadAllText(atomic)=="original"&&File.Exists(atomic+".tmp"),"Atomic failure replaced primary or lost temporary");
+        string failedLocator=New("failed-locator.json"),failedRoot=New("Initialized");
+        Refused(()=>PrivateProfileLocator.Resolve(failedLocator,()=>failedRoot,()=>throw new IOException("injected locator failure")),"Locator failure ignored");
+        Check(!File.Exists(failedLocator)&&File.Exists(failedLocator+".tmp"),"Failed locator published");
+        using(var released=PrivateProfile.Open(failedRoot))Check(released.OwnsLease,"Locator failure leaked root lease");
+        string failedConfig=New("InterruptedConfig");Refused(()=>PrivateProfile.Open(failedConfig,beforePublish:()=>throw new IOException("injected config failure")),"Config interruption ignored");
+        RejectOpen(failedConfig);
+        passed.Add("Atomic metadata/locator/config failures preserve primary/temporary evidence and release ownership");
+        string state=Path.Combine(owned,"Data","Active Sessions","damaged.state.json");File.WriteAllText(state,"{");RejectOpen(owned);Check(File.ReadAllText(state)=="{","Damaged state deleted");File.Delete(state);
+        string raw=Path.Combine(owned,"Data","Cache","raw-capture.json");File.WriteAllText(raw,"{");RejectOpen(owned);Check(File.ReadAllText(raw)=="{","Damaged raw deleted");File.Delete(raw);
+        File.WriteAllText(raw+".tmp","{");RejectOpen(owned);File.Delete(raw+".tmp");
+        passed.Add("Damaged mandatory checkpoint/raw state and arbitrary cache temporary files are retained");
+        using(var profile=PrivateProfile.Open(New("Recovery")))
+        {
+            Root(profile.DataRoot);
+            var server=new ServerSessionInfo{Name="Synthetic",Address="fixture://known"};
+            var journal=new SessionJournal(_=>{},phase=>{if(phase=="archive")throw new IOException("synthetic interrupted append");},strictRecovery:true);
+            DateTime at=new(2026,11,10,12,0,0);
+            await journal.EnsureStartedAsync(profile.ArchiveRoot,at,server,CancellationToken.None);
+            string archive=journal.ActiveFile!;
+            var entry=new ChatEntry(at,"[12:00:00] Exact repeated synthetic row",capturedColorRuns:new[]{new ChatColorRun(0,37,255,0,0)});
+            bool interrupted=false;try{await journal.AppendAsync(entry,CancellationToken.None,"event-1");}catch(IOException){interrupted=true;}
+            Check(interrupted,"Append failure did not trigger");
+            PrivateProfilePreflight.Validate(profile);
+            var repaired=new SessionJournal(_=>{},strictRecovery:true);
+            await repaired.RecoverAsync(profile.ArchiveRoot,CancellationToken.None);
+            string recovered=Hash(archive);
+            await repaired.AppendAsync(entry,CancellationToken.None,"event-1");Check(Hash(archive)==recovered,"Recovered event replayed");
+            await repaired.AppendAsync(entry,CancellationToken.None,"event-2");
+            Check(File.ReadAllLines(archive).Count(line=>line.Contains("Exact repeated synthetic row"))==2,"Legitimate repeat lost");
+            var colors=await ChatColorSidecarService.MatchLinesAsync(archive,File.ReadAllLines(archive),CancellationToken.None);
+            Check(colors.Count==2&&colors.Values.All(record=>record.ColorRuns[0].Red==255),"Recovery source colors lost");
+            passed.Add("Owned interrupted archive-before-checkpoint append recovers once; genuine repeat and source colors retained");
+            string checkpoint=Directory.GetFiles(AppPaths.ActiveSessionsDirectory,"*.state.json").Single();
+            string checkpointOriginal=File.ReadAllText(checkpoint);
+            using(var doc=JsonDocument.Parse(checkpointOriginal))
+            {
+                var map=JsonSerializer.Deserialize<Dictionary<string,JsonElement>>(checkpointOriginal)!;
+                map["ArchiveFile"]=JsonSerializer.SerializeToElement(Path.Combine(root,"foreign-target.txt"));Save(checkpoint,map);
+            }
+            Refused(()=>PrivateProfilePreflight.Validate(profile),"Copied archive target escaped root");
+            Check(!File.Exists(Path.Combine(root,"foreign-target.txt")),"Foreign target was written");File.WriteAllText(checkpoint,checkpointOriginal);
+            File.WriteAllLines(archive,new[]{"[SERVER: Synthetic]","[NEW LOGIN] - 12:00:00","conflicting synthetic row"});string before=Hash(checkpoint),archiveBefore=Hash(archive);
+            bool ambiguous=false;try{await new SessionJournal(_=>{},strictRecovery:true).RecoverAsync(profile.ArchiveRoot,CancellationToken.None);}catch(IOException){ambiguous=true;}
+            Check(ambiguous&&Hash(checkpoint)==before&&Hash(archive)==archiveBefore,"Ambiguous checkpoint was mutated/deleted");
+            passed.Add("Escaping recovery targets refused; ambiguous strict reconciliation retains checkpoint and archive");
+        }
+        Root(root);
+        await Task.CompletedTask;
+    }
+    internal static async Task Run(string root)
+    {
+        var passed=new List<string>();
+        var assembly=typeof(App).Assembly;
+        foreach(string name in new[]{"Afterline.MainWindow","Afterline.Services.UpdateService","Afterline.Services.CanaryUpdateInstaller","Afterline.Services.ThemeService","Afterline.Services.BackgroundProcessor","Afterline.ProfilePictureWindow","Afterline.Services.ProfilePictureService","Afterline.Services.ArchiveService","Afterline.Services.SearchService","Afterline.Services.ApplicationHealthMonitor","Afterline.Services.StartupService","Afterline.Services.AfterlineLagProductionWindow"})Check(assembly.GetType(name) is null,"Excluded legacy feature present: "+name);
+        Check(assembly.GetManifestResourceNames().All(name=>!name.Contains("CanaryBuildHistory")&&!name.Contains("StableReleaseDate")),"Legacy release payload present");
+        await Guards(root,passed);
+        ArchiveRootChecks(root,passed);
+        string versioned=Path.Combine(root,"Version2"),id;
+        using(var owner=PrivateProfile.Open(versioned))
+        {
+            id=owner.Id;
+            ManualLabelProfileUpgrade.Commit(ManualLabelProfileUpgrade.Prepare(owner),true);
+            Check(owner.StorageVersion==2,"Version-2 commit not reflected by owner");
+            Refused(()=>{using var duplicate=PrivateProfile.Open(versioned);},"Version-2 ownership gate bypassed");
+        }
+        using(var reopened=PrivateProfile.Open(versioned,id))Check(reopened.StorageVersion==2,"Valid version-2 root did not reopen");
+        string marker=Path.Combine(versioned,"private-profile.json");
+        var fields=JsonSerializer.Deserialize<Dictionary<string,JsonElement>>(File.ReadAllText(marker))!;fields["StoragePolicy"]=JsonSerializer.SerializeToElement("unknown-future-policy");Save(marker,fields);string evidence=Hash(marker);RejectOpen(versioned);Check(Hash(marker)==evidence,"Unsupported v2 policy overwritten");
+        passed.Add("Valid v2 upgrade/reopen/exclusive ownership pass; unsupported policy retained and refused");
+        File.WriteAllLines(Path.Combine(root,"RESULT.txt"),passed.Select(line=>"PASS: "+line).Append("PASS: Legacy editor/window/update/theme/profile/worker types and release payloads absent"));
+    }
+}

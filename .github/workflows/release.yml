@@ -1,0 +1,65 @@
+name: Prepare release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: stable-release
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/build.yml
+  draft:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: afterline-package
+          path: release-assets
+      - name: Validate release assets and version
+        shell: pwsh
+        run: |
+          [xml]$project = Get-Content src/Afterline.Private/Afterline.Private.csproj
+          $version = [string]$project.Project.PropertyGroup.Version
+          if ($version -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') { throw 'Stable versions only.' }
+          $zip = "Afterline-$version-Windows-x64.zip"
+          $hash = (Get-FileHash "release-assets/$zip" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ((Get-Content release-assets/SHA256SUMS.txt -Raw).Trim() -cne "$hash  $zip") { throw 'Checksum mismatch.' }
+          if ((Get-ChildItem release-assets -File).Count -ne 2) { throw 'Exactly two release assets required.' }
+          "RELEASE_VERSION=$version" >> $env:GITHUB_ENV
+          "RELEASE_HASH=$hash" >> $env:GITHUB_ENV
+      - name: Attest public build
+        if: github.event.repository.visibility == 'public'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release-assets/Afterline-*-Windows-x64.zip
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_COMMIT: ${{ github.sha }}
+        shell: pwsh
+        run: |
+          $tag = "v$env:RELEASE_VERSION"
+          $existing = gh api "repos/$env:GH_REPO/releases?per_page=100" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect existing releases.' }
+          if (@($existing | Where-Object tag_name -eq $tag).Count) { throw 'Release already exists; no overwrite.' }
+          $refs = gh api "repos/$env:GH_REPO/git/matching-refs/tags/$tag" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect existing tags.' }
+          if (@($refs | Where-Object ref -eq "refs/tags/$tag").Count) { throw 'Tag already exists; review it before releasing.' }
+          $notes = Get-Content RELEASE_NOTES.md -Raw
+          if (-not $notes.StartsWith("# Afterline $env:RELEASE_VERSION")) { throw 'Release notes version mismatch.' }
+          $notes = $notes -replace '[0-9a-fA-F]{64}', $env:RELEASE_HASH
+          [IO.File]::WriteAllText('release-body.md', $notes, [Text.UTF8Encoding]::new($false))
+          gh release create $tag "release-assets/Afterline-$env:RELEASE_VERSION-Windows-x64.zip" release-assets/SHA256SUMS.txt --target $env:RELEASE_COMMIT --title "Afterline $env:RELEASE_VERSION" --notes-file release-body.md --draft
+          if ($LASTEXITCODE -ne 0) { throw 'Draft release creation failed.' }

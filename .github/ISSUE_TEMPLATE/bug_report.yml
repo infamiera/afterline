@@ -39,6 +39,11 @@ body:
       description: List the steps. If it happened only once, say so.
     validations:
       required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Optional. In Settings > About, choose Copy diagnostics and paste it here. It does not include chat lines. Check it for private details before posting.
   - type: input
     id: windows
     attributes:

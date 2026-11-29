@@ -1,0 +1,168 @@
+// Copyright (c) 2026 infamiera. All rights reserved. See LICENSE.
+using System.Text.Json;
+
+namespace Afterline.Services;
+
+internal sealed class PrivateProfile : IDisposable
+{
+    internal sealed record Marker(int Version,string Kind,string ProfileId,string Root);
+    internal sealed record Configuration(int Version,string ProfileId,string Data,string Chatlogs);
+    private ProfileInstanceLease? _lease;
+    internal int StorageVersion {get;private set;}=1;
+    internal void RecordVersion2Commit()=>StorageVersion=2;
+    internal string Root {get;}
+    internal string Id {get;}
+    internal string DataRoot => Path.Combine(Root,"Data");
+    // The profile's own log folder always exists; a verified custom folder (applied at open) replaces it for new logs only.
+    internal string DefaultArchiveRoot => Path.Combine(Root,"Chatlogs");
+    internal string? ExternalArchiveRoot {get;set;}
+    internal string ArchiveRoot => ExternalArchiveRoot ?? DefaultArchiveRoot;
+    internal string ArchiveRootWarning {get;set;}="";
+    private static bool IsInside(string root,string path){root=Full(root);path=Full(path);return Same(root,path)||path.StartsWith(root+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase);}
+    // For paths that belong to the logs: inside the profile, or inside the verified custom log folder and nowhere else.
+    internal void CheckOwnedPath(string path)
+    {
+        if(ExternalArchiveRoot is {} external&&IsInside(external,path)){CheckPath(external,path);return;}
+        CheckPath(Root,path);
+    }
+    internal string ReportFile {get;}
+    internal bool OwnsLease => _lease is not null;
+    private PrivateProfile(string root,string id,ProfileInstanceLease lease,int storageVersion=1)
+    {
+        Root=root;Id=id;_lease=lease;StorageVersion=storageVersion;
+        ReportFile=Path.Combine(DataRoot,"Diagnostics",DateTime.UtcNow.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N")+".json");
+    }
+    internal static string Full(string path)=>Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+    internal static bool Same(string left,string right)=>string.Equals(Full(left),Full(right),StringComparison.OrdinalIgnoreCase);
+    internal static void CheckPath(string root,string path)
+    {
+        root=Full(root);path=Full(path);
+        if(!Same(root,path)&&!path.StartsWith(root+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))
+            throw new IOException("A private profile path escapes its owned folder.");
+        NoReparse(path);
+    }
+    internal static void NoReparse(string path)
+    {
+        string? current=Path.GetFullPath(path);
+        while(current is not null)
+        {
+            try
+            {
+                if((File.GetAttributes(current)&FileAttributes.ReparsePoint)!=0)
+                    throw new IOException("Reparse-point storage is not supported by this private test.");
+            }
+            catch(FileNotFoundException) { }
+            catch(DirectoryNotFoundException) { }
+            current=Path.GetDirectoryName(current);
+        }
+    }
+    internal static T ReadJson<T>(string path,int maximum=128*1024)
+    {
+        NoReparse(path);
+        using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
+        if(stream.Length>maximum)throw new IOException("Private metadata exceeds its supported size.");
+        return JsonSerializer.Deserialize<T>(stream)??throw new IOException("Private metadata is empty.");
+    }
+    internal static void WriteAtomic<T>(string path,T value,Action? beforePublish=null)
+    {
+        NoReparse(path);
+        string temp=path+".tmp";
+        if(File.Exists(temp))throw new IOException("An interrupted metadata write was retained for review.");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+        {
+            JsonSerializer.Serialize(stream,value);stream.Flush(true);
+        }
+        beforePublish?.Invoke();
+        File.Move(temp,path,true);
+    }
+    internal static PrivateProfile Open(string selected,string? expectedId=null,Action? beforePublish=null)
+    {
+        string root=Full(selected);
+        if(root.StartsWith(@"\\",StringComparison.Ordinal)||Same(root,Path.GetPathRoot(root)!))
+            throw new IOException("Choose a new local private folder, not a drive or network root.");
+        string legacy=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Afterline");
+        if(Same(root,legacy)||root.StartsWith(Full(legacy)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))
+            throw new IOException("The existing Afterline profile cannot be adopted.");
+        NoReparse(root);
+        CheckPath(root,Path.Combine(root,".afterline-instance.lock"));
+        string markerPath=Path.Combine(root,"private-profile.json");
+        bool existing=File.Exists(markerPath);
+        if(expectedId is not null&&!existing)throw new IOException("The selected private profile is missing; no replacement was created.");
+        if(!existing&&Directory.Exists(root)&&Directory.EnumerateFileSystemEntries(root).Any(path=>Path.GetFileName(path)!=".afterline-instance.lock"))
+            throw new IOException("Choose a new empty folder. Existing data is not adopted.");
+        if(!ProfileInstanceLease.TryAcquire(root,out var lease))throw new IOException("This private profile is already running.");
+        PrivateProfile? result=null;
+        try
+        {
+            if(existing)
+            {
+                if(File.Exists(markerPath+".tmp"))throw new IOException("Interrupted private metadata was retained.");
+                var marker=ReadJson<Marker>(markerPath);
+                if((marker.Version!=1&&marker.Version!=2)||marker.Kind!="Afterline.Private.Lean.Test"||!Guid.TryParseExact(marker.ProfileId,"N",out _)||
+                    !Same(marker.Root,root)||(expectedId is not null&&marker.ProfileId!=expectedId))
+                    throw new IOException("Private profile identity or schema is unsupported.");
+                if(marker.Version==2)ManualLabelProfileUpgrade.ValidateVersion2(markerPath,marker.ProfileId,root);
+                result=new(root,marker.ProfileId,lease!,marker.Version);
+                CheckPath(root,result.DataRoot);CheckPath(root,result.DefaultArchiveRoot);
+                if(!Directory.Exists(result.DataRoot)||!Directory.Exists(result.DefaultArchiveRoot))throw new IOException("Private storage is unavailable; no fallback was selected.");
+                string config=Path.Combine(result.DataRoot,"lean-profile.json");
+                if(File.Exists(config+".tmp"))throw new IOException("Interrupted private configuration was retained.");
+                var settings=ReadJson<Configuration>(config);
+                if(settings.Version!=1||settings.ProfileId!=marker.ProfileId||settings.Data!="Data"||settings.Chatlogs!="Chatlogs")
+                    throw new IOException("Private storage configuration is unsupported.");
+            }
+            else
+            {
+                if(Directory.EnumerateFileSystemEntries(root).Any(path=>Path.GetFileName(path)!=".afterline-instance.lock"))
+                    throw new IOException("The new private folder changed before initialization.");
+                result=new(root,Guid.NewGuid().ToString("N"),lease!);
+                Directory.CreateDirectory(result.DataRoot);Directory.CreateDirectory(result.DefaultArchiveRoot);
+                foreach(string folder in new[]{"Cache","Active Sessions","Recovery Backups","Diagnostics","Logs"})
+                    Directory.CreateDirectory(Path.Combine(result.DataRoot,folder));
+                WriteAtomic(Path.Combine(result.DataRoot,"lean-profile.json"),new Configuration(1,result.Id,"Data","Chatlogs"),beforePublish);
+                WriteAtomic(markerPath,new Marker(1,"Afterline.Private.Lean.Test",result.Id,root),beforePublish);
+            }
+            if(existing)ArchiveRootPreference.Apply(result);
+            PrivateProfilePreflight.Validate(result);
+            return result;
+        }
+        catch {lease!.Dispose();throw;}
+    }
+    public void Dispose(){var lease=Interlocked.Exchange(ref _lease,null);lease?.Dispose();}
+}
+
+internal static class PrivateProfileRuntime
+{
+    private static PrivateProfile? _current;
+    internal static PrivateProfile? Current => Volatile.Read(ref _current);
+    internal static void Select(PrivateProfile profile)
+    {
+        if(!profile.OwnsLease||Interlocked.CompareExchange(ref _current,profile,null) is not null)
+            throw new InvalidOperationException("Private runtime context can be selected only once with ownership.");
+    }
+    internal static void Release()=>Current?.Dispose();
+}
+
+internal static class PrivateProfileLocator
+{
+    internal sealed record Location(int Version,string ProfileId,string Root);
+    internal static PrivateProfile? Resolve(string locator,Func<string?> choose,Action? beforePublish=null)
+    {
+        PrivateProfile.NoReparse(locator);
+        if(File.Exists(locator+".tmp"))throw new IOException("Interrupted private locator was retained; no fallback selected.");
+        if(File.Exists(locator))
+        {
+            var location=PrivateProfile.ReadJson<Location>(locator);
+            if(location.Version!=1||!Guid.TryParseExact(location.ProfileId,"N",out _)||!Path.IsPathFullyQualified(location.Root))
+                throw new IOException("Private locator is invalid or unsupported.");
+            if(!Directory.Exists(location.Root))throw new IOException("Private storage is unavailable; no replacement was created.");
+            return PrivateProfile.Open(location.Root,location.ProfileId);
+        }
+        string? selected=choose();
+        if(string.IsNullOrWhiteSpace(selected))return null;
+        var profile=PrivateProfile.Open(selected);
+        try {PrivateProfile.WriteAtomic(locator,new Location(1,profile.Id,profile.Root),beforePublish);return profile;}
+        catch {profile.Dispose();throw;}
+    }
+}

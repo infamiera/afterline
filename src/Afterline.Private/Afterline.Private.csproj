@@ -1,0 +1,136 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>Afterline</AssemblyName>
+    <RootNamespace>Afterline</RootNamespace>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>false</PublishSingleFile>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <Version>2.0.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>Afterline</Product>
+    <Description>Private chat capture and log reader</Description>
+    <DebugType>None</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <ApplicationManifest>../Afterline/app.manifest</ApplicationManifest>
+    <ApplicationIcon>../Afterline/Assets/Afterline.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ApplicationDefinition Include="App.Private.xaml" />
+    <Compile Include="App.Private.xaml.cs" />
+    <InternalsVisibleTo Include="Afterline.ColorRegressionTests" />
+    <Compile Include="../Afterline/GlobalUsings.cs" Link="GlobalUsings.cs" />
+    <Compile Include="../Afterline/RoleplayColorTextBlock.cs" Link="RoleplayColorTextBlock.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.cs" Link="PrivateCaptureWindow.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.ManualLabel.cs" Link="PrivateCaptureWindow.ManualLabel.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.Settings.cs" Link="PrivateCaptureWindow.Settings.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.Help.cs" Link="PrivateCaptureWindow.Help.cs" />
+    <Compile Include="../Afterline/WindowPlacement.cs" Link="WindowPlacement.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.Keybinds.cs" Link="PrivateCaptureWindow.Keybinds.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.LiveDefaults.cs" Link="PrivateCaptureWindow.LiveDefaults.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.Startup.cs" Link="PrivateCaptureWindow.Startup.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.Screenshots.cs" Link="PrivateCaptureWindow.Screenshots.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.LiveLimit.cs" Link="PrivateCaptureWindow.LiveLimit.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.CaptureStart.cs" Link="PrivateCaptureWindow.CaptureStart.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.Folders.cs" Link="PrivateCaptureWindow.Folders.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.Draft.cs" Link="PrivateCaptureWindow.Draft.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.RecentLogs.cs" Link="PrivateCaptureWindow.RecentLogs.cs" />
+    <Compile Include="../Afterline/Services/LogShelf.cs" Link="Services/LogShelf.cs" />
+    <Compile Include="../Afterline/Services/LogBookmarks.cs" Link="Services/LogBookmarks.cs" />
+    <Compile Include="../Afterline/Services/BookmarkExport.cs" Link="Services/BookmarkExport.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.Bookmarks.cs" Link="PrivateCaptureWindow.Bookmarks.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.ReaderNav.cs" Link="PrivateCaptureWindow.ReaderNav.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.NavIcons.cs" Link="PrivateCaptureWindow.NavIcons.cs" />
+    <Compile Include="../Afterline/Services/HighlightPreference.cs" Link="Services/HighlightPreference.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.Highlight.cs" Link="PrivateCaptureWindow.Highlight.cs" />
+    <Compile Include="../Afterline/Services/LogSearch.cs" Link="Services/LogSearch.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.Search.cs" Link="PrivateCaptureWindow.Search.cs" />
+    <Compile Include="../Afterline/Services/FirstRunChecks.cs" Link="Services/FirstRunChecks.cs" />
+    <Compile Include="../Afterline/FirstRunWindow.cs" Link="FirstRunWindow.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.FirstRun.cs" Link="PrivateCaptureWindow.FirstRun.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.Diagnostics.cs" Link="PrivateCaptureWindow.Diagnostics.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.SceneExport.cs" Link="PrivateCaptureWindow.SceneExport.cs" />
+    <Compile Include="../Afterline/Services/ArchiveRootPreference.cs" Link="ArchiveRootPreference.cs" />
+    <Compile Include="../Afterline/Services/ScreenshotFolderPreference.cs" Link="ScreenshotFolderPreference.cs" />
+    <Compile Include="../Afterline/Services/CaptureAutoPreference.cs" Link="CaptureAutoPreference.cs" />
+    <Compile Include="../Afterline/Services/LiveLimitPreference.cs" Link="LiveLimitPreference.cs" />
+    <Compile Include="../Afterline/Services/ScreenshotPreference.cs" Link="ScreenshotPreference.cs" />
+    <Compile Include="../Afterline/Services/ScreenshotHotkey.cs" Link="ScreenshotHotkey.cs" />
+    <Compile Include="../Afterline/Services/GameWindowCaptureService.cs" Link="GameWindowCaptureService.cs" />
+    <Compile Include="../Afterline/Services/StartupPreference.cs" Link="StartupPreference.cs" />
+    <Compile Include="../Afterline/Services/StartupRegistry.cs" Link="StartupRegistry.cs" />
+    <Compile Include="../Afterline/Services/AutoScrollPreference.cs" Link="AutoScrollPreference.cs" />
+    <Compile Include="../Afterline/Services/KeybindPreference.cs" Link="KeybindPreference.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.LiveToggles.cs" Link="PrivateCaptureWindow.LiveToggles.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.ParseToday.cs" Link="PrivateCaptureWindow.ParseToday.cs" />
+    <Compile Include="../Afterline/Services/LiveViewPreference.cs" Link="LiveViewPreference.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.Chrome.cs" Link="PrivateCaptureWindow.Chrome.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.LocalPackageCheck.cs" Link="PrivateCaptureWindow.LocalPackageCheck.cs" />
+    <Compile Include="../Afterline/Services/AfterlineProductionSession.cs" Link="Services/AfterlineProductionSession.cs" />
+    <Compile Include="../Afterline/Services/CaptureMode.cs" Link="Services/CaptureMode.cs" />
+    <Compile Include="../Afterline/Services/CaptureDiagnosticContext.cs" Link="Services/CaptureDiagnosticContext.cs" />
+    <Compile Include="../Afterline/Services/AfterlineLeanIsolation.cs" Link="Services/AfterlineLeanIsolation.cs" />
+    <Compile Include="../Afterline/Services/AppPaths.cs" Link="Services/AppPaths.cs" />
+    <Compile Include="../Afterline/Services/CaptureAppendIntent.cs" Link="Services/CaptureAppendIntent.cs" />
+    <Compile Include="../Afterline/Services/CaptureCoordinator.cs" Link="Services/CaptureCoordinator.cs" />
+    <Compile Include="../Afterline/Services/CaptureCoordinator.Ordered.cs" Link="Services/CaptureCoordinator.Ordered.cs" />
+    <Compile Include="../Afterline/Services/CapturePipelineDiagnostics.cs" Link="Services/CapturePipelineDiagnostics.cs" />
+    <Compile Include="../Afterline/Services/CaptureReplayGuard.cs" Link="Services/CaptureReplayGuard.cs" />
+    <Compile Include="../Afterline/Services/CaptureStorageHealth.cs" Link="Services/CaptureStorageHealth.cs" />
+    <Compile Include="../Afterline/Services/ChatColorRefinementsV045.cs" Link="Services/ChatColorRefinementsV045.cs" />
+    <Compile Include="../Afterline/Services/ChatColorReliabilityService.cs" Link="Services/ChatColorReliabilityService.cs" />
+    <Compile Include="../Afterline/Services/ChatColorSidecarService.cs" Link="Services/ChatColorSidecarService.cs" />
+    <Compile Include="../Afterline/Services/CurrentSessionChatSnapshot.cs" Link="Services/CurrentSessionChatSnapshot.cs" />
+    <Compile Include="../Afterline/Services/DailyLogRolloverEventArgs.cs" Link="Services/DailyLogRolloverEventArgs.cs" />
+    <Compile Include="../Afterline/Services/DiagnosticLogger.cs" Link="Services/DiagnosticLogger.cs" />
+    <Compile Include="../Afterline/Services/FiveMDevToolsChatReader.cs" Link="Services/FiveMDevToolsChatReader.cs" />
+    <Compile Include="../Afterline/Services/FiveMDevToolsChatReader.Ordered.cs" Link="Services/FiveMDevToolsChatReader.Ordered.cs" />
+    <Compile Include="../Afterline/Services/FiveMProcessService.cs" Link="Services/FiveMProcessService.cs" />
+    <Compile Include="../Afterline/Services/LastSessionCacheService.cs" Link="Services/LastSessionCacheService.cs" />
+    <Compile Include="../Afterline/Services/LeanLogReaderLoader.cs" Link="Services/LeanLogReaderLoader.cs" />
+    <Compile Include="../Afterline/Services/LocalPackageInspector.cs" Link="Services/LocalPackageInspector.cs" />
+    <Compile Include="../Afterline/Services/ManualArchivePolicy.cs" Link="Services/ManualArchivePolicy.cs" />
+    <Compile Include="../Afterline/Services/ManualLabelPreference.cs" Link="Services/ManualLabelPreference.cs" />
+    <Compile Include="../Afterline/Services/ManualLabelProfileUpgrade.cs" Link="Services/ManualLabelProfileUpgrade.cs" />
+    <Compile Include="../Afterline/Services/PotentialDuplicateCandidateService.cs" Link="Services/PotentialDuplicateCandidateService.cs" />
+    <Compile Include="../Afterline/Services/PrivateProfile.cs" Link="Services/PrivateProfile.cs" />
+    <Compile Include="../Afterline/Services/PrivateProfilePreflight.cs" Link="Services/PrivateProfilePreflight.cs" />
+    <Compile Include="../Afterline/Services/PrivateProfileStartup.cs" Link="Services/PrivateProfileStartup.cs" />
+    <Compile Include="../Afterline/Services/ProfileInstanceLease.cs" Link="Services/ProfileInstanceLease.cs" />
+    <Compile Include="../Afterline/Services/RawCaptureFailsafeService.cs" Link="Services/RawCaptureFailsafeService.cs" />
+    <Compile Include="../Afterline/Services/ServerTimeService.cs" Link="Services/ServerTimeService.cs" />
+    <Compile Include="../Afterline/Services/SessionJournal.cs" Link="Services/SessionJournal.cs" />
+    <Compile Include="../Afterline/Services/SessionRecoveryPlan.cs" Link="Services/SessionRecoveryPlan.cs" />
+    <Compile Include="../Afterline/Services/WindowCloseBarrier.cs" Link="Services/WindowCloseBarrier.cs" />
+    <Compile Include="../Afterline/Services/UnifiedChatFormatter.cs" Link="Services/UnifiedChatFormatter.cs" />
+    <Compile Include="../Afterline/Services/AfterlineLagFixtureServer.cs" Link="Services/AfterlineLagFixtureServer.cs" />
+    <Compile Include="../Afterline/Services/PrivateShellTests.cs" Link="Services/PrivateShellTests.cs" />
+    <Compile Include="../Afterline/Services/PrivateShellTests.Reader.cs" Link="Services/PrivateShellTests.Reader.cs" />
+    <Compile Include="../Afterline/Services/PrivateShellTests.Fakes.cs" Link="Services/PrivateShellTests.Fakes.cs" />
+    <Compile Include="../Afterline/Models/AppSettings.cs" Link="Models/AppSettings.cs" />
+    <Compile Include="../Afterline/Models/BulkObservableCollection.cs" Link="Models/BulkObservableCollection.cs" />
+    <Compile Include="../Afterline/Models/ChatEntry.cs" Link="Models/ChatEntry.cs" />
+    <Compile Include="../Afterline/Models/ChatColorData.cs" Link="Models/ChatColorData.cs" />
+    <Compile Include="../Afterline/Models/LogReaderLineItem.cs" Link="Models/LogReaderLineItem.cs" />
+    <Compile Include="../Afterline/Models/ServerSessionInfo.cs" Link="Models/ServerSessionInfo.cs" />
+    <Resource Include="../Afterline/Assets/Afterline.ico" Link="Assets/Afterline.ico" />
+    <Resource Include="../Afterline/Assets/AfterlineTray.ico" Link="Assets/AfterlineTray.ico" />
+    <Resource Include="../Afterline/Assets/Afterline-Logo.png" Link="Assets/Afterline-Logo.png" />
+    <Compile Include="../Afterline/Services/EditorChatFormatter.cs" Link="Services/EditorChatFormatter.cs" />
+    <Compile Include="../Afterline/Services/ChatTypographyService.cs" Link="Services/ChatTypographyService.cs" />
+    <Compile Include="../Afterline/Services/CharacterStatsChatFormatter.cs" Link="Services/CharacterStatsChatFormatter.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.Studio.cs" Link="PrivateCaptureWindow.Studio.cs" />
+    <Compile Include="../Afterline/Services/StudioLauncher.cs" Link="Services/StudioLauncher.cs" />
+    <Compile Include="../Afterline/Services/UpdateService.cs" Link="Services/UpdateService.cs" />
+    <Compile Include="../Afterline/Services/UpdateApplier.cs" Link="Services/UpdateApplier.cs" />
+    <Compile Include="../Afterline/Services/UpdateFixtures.cs" Link="Services/UpdateFixtures.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.Updates.cs" Link="PrivateCaptureWindow.Updates.cs" />
+    <Compile Include="PrivateOnlyProfileTests.cs" />
+  </ItemGroup>
+</Project>
