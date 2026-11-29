@@ -45,8 +45,10 @@ internal static class FirstRunChecks
         if (IsInside(downloads, full)) return "Afterline is running from your Downloads folder." + MoveAdvice;
         foreach (var special in new[] { Environment.SpecialFolder.Windows, Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86 })
             if (Environment.GetFolderPath(special) is { Length: > 0 } system && IsInside(system, full)) return "Windows does not allow Afterline to save its data in this folder." + MoveAdvice;
+        string legacy = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Afterline");
+        if (IsInside(legacy, full)) return "This folder belongs to an earlier Afterline version." + MoveAdvice;
         try { PrivateProfile.NoReparse(full); }
-        catch (IOException) { return "Folders that use links are not supported." + MoveAdvice; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "Folders that use links are not supported." + MoveAdvice; }
         try
         {
             string? root = Path.GetPathRoot(full);
@@ -56,7 +58,7 @@ internal static class FirstRunChecks
             if (!drive.IsReady) return "That drive is not available." + MoveAdvice;
             if (drive.AvailableFreeSpace < minimumFreeBytes) return "That drive has less than 1 GB free." + MoveAdvice;
             string data = Path.Combine(full, PrivateProfileLocator.BesideFolderName);
-            if (Directory.Exists(data) && !File.Exists(Path.Combine(data, "private-profile.json"))
+            if (Directory.Exists(data) && !File.Exists(Path.Combine(data, "private-profile.json")) && !PrivateProfileLocator.IsOwnSkeleton(data)
                 && Directory.EnumerateFileSystemEntries(data).Any(entry => Path.GetFileName(entry) != ".afterline-instance.lock"))
                 return "A folder named Data next to Afterline is not Afterline's own." + MoveAdvice;
             string probe = Path.Combine(full, ".afterline-probe-" + Guid.NewGuid().ToString("N") + ".tmp");

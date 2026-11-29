@@ -104,6 +104,7 @@ internal sealed class PrivateProfile : IDisposable
             if(existing)
             {
                 if(File.Exists(markerPath+".tmp"))throw new IOException("Interrupted private metadata was retained.");
+                if(besideProgram)PrivateProfileLocator.RequireNotMoved(root);
                 var marker=ReadJson<Marker>(markerPath);
                 if((marker.Version!=1&&marker.Version!=2)||marker.Kind!="Afterline.Private.Lean.Test"||!Guid.TryParseExact(marker.ProfileId,"N",out _)||
                     !MarkerRootMatches(marker.Root,root,besideProgram)||(expectedId is not null&&marker.ProfileId!=expectedId))
@@ -128,7 +129,11 @@ internal sealed class PrivateProfile : IDisposable
                     Directory.CreateDirectory(Path.Combine(result.DataRoot,folder));
                 WriteAtomic(Path.Combine(result.DataRoot,"lean-profile.json"),new Configuration(1,result.Id,"Data","Chatlogs"),beforePublish);
                 WriteAtomic(markerPath,new Marker(1,"Afterline.Private.Lean.Test",result.Id,besideProgram?RelativeRoot:root),beforePublish);
-                if(besideProgram)ArchiveRootPreference.EnsureBesideLogs(result);
+                if(besideProgram)
+                {
+                    // Apply creates the Logs folder again and reports a problem as a warning, so a blocked Logs folder cannot fail the first start.
+                    try{ArchiveRootPreference.EnsureBesideLogs(result);}catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){}
+                }
             }
             if(existing||besideProgram)ArchiveRootPreference.Apply(result);
             PrivateProfilePreflight.Validate(result);
@@ -160,9 +165,50 @@ internal static class PrivateProfileLocator
     internal static bool HasPointer(string locator)=>File.Exists(locator)||File.Exists(locator+".tmp");
     internal static bool BesideProfileExists(string appFolder)=>File.Exists(Path.Combine(BesideRoot(appFolder),"private-profile.json"));
     // Opens the profile that lives next to the program, creating it on a first launch. It never writes a pointer file.
+    // True when the folder is only what an unfinished first setup leaves: no marker, and no file except Afterline's own configuration and temporary files.
+    internal static bool IsOwnSkeleton(string root)
+    {
+        try
+        {
+            if(!Directory.Exists(root)||File.Exists(Path.Combine(root,"private-profile.json")))return false;
+            var own=new HashSet<string>(StringComparer.OrdinalIgnoreCase){"lean-profile.json","lean-profile.json.tmp","private-profile.json.tmp",".afterline-instance.lock"};
+            bool config=false;
+            foreach(string file in Directory.EnumerateFiles(root,"*",SearchOption.AllDirectories))
+            {
+                string name=Path.GetFileName(file);
+                if(!own.Contains(name))return false;
+                if(name.StartsWith("lean-profile.json",StringComparison.OrdinalIgnoreCase))config=true;
+            }
+            return config;
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){return false;}
+    }
+    // After a crash, a recovery checkpoint holds the old absolute paths. When the folder was moved meanwhile, say so plainly instead of the technical refusal.
+    internal static void RequireNotMoved(string root)
+    {
+        string active=Path.Combine(root,"Data","Active Sessions");
+        if(!Directory.Exists(active))return;
+        foreach(string state in Directory.EnumerateFiles(active,"*.state.json"))
+        {
+            JsonElement json;
+            try{json=PrivateProfile.ReadJson<JsonElement>(state,4*1024*1024);}catch(Exception ex) when(ex is IOException or JsonException or UnauthorizedAccessException){continue;}
+            if(json.ValueKind!=JsonValueKind.Object||!json.TryGetProperty("ArchiveFile",out var file)||file.ValueKind!=JsonValueKind.String)continue;
+            string? path=file.GetString();
+            if(!string.IsNullOrEmpty(path)&&Path.IsPathFullyQualified(path)&&!path.StartsWith(Path.GetDirectoryName(root)!+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Afterline stopped without closing and its folder was moved afterwards. Move the folder back to where it was, start and close Afterline once, then move it again.");
+        }
+    }
     internal static PrivateProfile OpenBeside(string appFolder)
     {
         string root=BesideRoot(appFolder);
+        if(!BesideProfileExists(appFolder)&&IsOwnSkeleton(root))
+        {
+            // A setup that stopped before it finished (power loss, disk full): it holds no user data, so it is started again.
+            foreach(string entry in Directory.EnumerateFileSystemEntries(root).Where(path=>Path.GetFileName(path)!=".afterline-instance.lock").ToList())
+            {
+                if(Directory.Exists(entry))Directory.Delete(entry,true);else File.Delete(entry);
+            }
+        }
         if(!BesideProfileExists(appFolder)&&Directory.Exists(root)&&Directory.EnumerateFileSystemEntries(root).Any(path=>Path.GetFileName(path)!=".afterline-instance.lock"))
             throw new IOException("A folder named Data next to Afterline is not Afterline's own. Move Afterline.exe and Afterline Studio.exe into their own folder, then start again.");
         return PrivateProfile.Open(root,null,null,true);

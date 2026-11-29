@@ -160,6 +160,16 @@ internal static class PrivateOnlyProfileTests
                 string foreignProgram=New("ForeignProgram");Directory.CreateDirectory(Path.Combine(foreignProgram,"Data"));File.WriteAllText(Path.Combine(foreignProgram,"Data","mine.txt"),"keep");
                 Refused(()=>{using var p=Afterline.Services.PrivateProfileLocator.OpenBeside(foreignProgram);},"A Data folder that is not Afterline's own must be refused");
                 Check(File.ReadAllText(Path.Combine(foreignProgram,"Data","mine.txt"))=="keep","A refused Data folder is left untouched");
+                // An unfinished first setup (no marker, only Afterline's own configuration) is started again; user files are never removed
+                string halfProgram=New("HalfProgram"),halfData=Path.Combine(halfProgram,"Data");
+                Directory.CreateDirectory(Path.Combine(halfData,"Data"));File.WriteAllText(Path.Combine(halfData,"Data","lean-profile.json"),"{}");
+                Check(Afterline.Services.PrivateProfileLocator.IsOwnSkeleton(halfData),"An unfinished setup is recognised as Afterline's own");
+                File.WriteAllText(Path.Combine(halfData,"mine.txt"),"keep");
+                Check(!Afterline.Services.PrivateProfileLocator.IsOwnSkeleton(halfData),"A folder with a user file is never treated as an unfinished setup");
+                File.Delete(Path.Combine(halfData,"mine.txt"));
+                Afterline.Services.AppFolder.TestRoot=halfProgram;
+                using(var resumed=Afterline.Services.PrivateProfileLocator.OpenBeside(halfProgram))Check(File.Exists(Path.Combine(halfData,"private-profile.json")),"An unfinished setup is completed on the next start");
+                Afterline.Services.AppFolder.TestRoot=progB;
                 Check(Afterline.Services.PrivateProfileLocator.HasPointer(Path.Combine(progB,"no-pointer.json"))==false&&!Directory.GetFiles(progB,"*.json",SearchOption.TopDirectoryOnly).Any(),"A profile next to the program never writes a pointer file");
             }
             finally{Afterline.Services.AppFolder.TestRoot=null;}

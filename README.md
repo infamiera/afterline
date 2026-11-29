@@ -36,7 +36,7 @@ Studio opens when you need it and can stay open after you close Afterline.
 3. Run `Afterline.exe` and follow the first-launch setup.
 4. Start FiveM. Use **Photo Studio** in Afterline to open the editor.
 
-A new install keeps everything next to the exe files: `Data`, `Logs` and `Screen Capture` folders are created there. You can move the whole folder later and Afterline keeps working. Back up this folder to keep your logs safe. Keep the two exe files together so the Studio button works, and use a folder you can write to so updates can be installed. Installs from earlier versions keep their current folders.
+A new install keeps everything next to the exe files: `Data`, `Logs` and `Screen Capture` folders are created there. Close Afterline, then move the whole folder wherever you like and it keeps working. Back up this folder to keep your logs safe. Keep the two exe files together so the Studio button works, and use a folder you can write to so updates can be installed. Installs from earlier versions keep their current folders.
 
 ## Updates
 
