@@ -17,7 +17,7 @@ foreach($item in @(@('Afterline.Private','Afterline.exe'),@('Afterline.Studio','
     Remove-Item -LiteralPath $temp -Recurse -Force
 }
 Copy-Item -LiteralPath (Join-Path $repo 'LICENSE') -Destination $folder
-[IO.File]::WriteAllText((Join-Path $folder 'START_HERE.md'),"# Afterline $version`n`nRun Afterline.exe and follow setup. Afterline.exe and Afterline Studio.exe work from any folder; keep them together so the Studio button works. Settings > Updates checks for updates only when requested. The application is not code-signed. Official downloads: https://github.com/infamiera/afterline/releases`n",[Text.UTF8Encoding]::new($false))
+[IO.File]::WriteAllText((Join-Path $folder 'START_HERE.md'),"# Afterline $version`n`nExtract the ZIP, then move both exe files (Afterline.exe and Afterline Studio.exe) to a folder where you want to keep them. Run Afterline.exe and follow setup. Keep the two exe files together so the Studio button works. Settings > Updates checks for updates only when requested. The application is not code-signed. Official downloads: https://github.com/infamiera/afterline/releases`n",[Text.UTF8Encoding]::new($false))
 foreach($exe in @('Afterline.exe','Afterline Studio.exe')){
     if([Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $folder $exe)).ProductVersion -ne $version){throw 'Published version mismatch.'}
 }
