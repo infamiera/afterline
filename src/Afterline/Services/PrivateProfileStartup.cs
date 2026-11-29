@@ -36,12 +36,14 @@ internal static class PrivateProfileStartup
                 profile=await Task.Run(()=>pointer?PrivateProfileLocator.Resolve(locator,()=>selection):PrivateProfileLocator.OpenBeside(AppFolder.Root));
                 if(profile is null){app.Shutdown();return;}
                 PrivateProfileRuntime.Select(profile);
+                if(profile.BesideProgram){try{ProgramFolderMove.Rebase(profile,AppFolder.Root);}catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidOperationException){}}
                 if(firstRun is not null)WhatsNew.MarkSeen(profile,PrivateCaptureWindow.CurrentVersionText());
                 var session=new AfterlineLagProductionSession(profile.DataRoot,privateProfile:profile);
                 var window=new PrivateCaptureWindow(session);
                 app.MainWindow=window;window.Show();
                 _activation=ActivationSignal.Listen(profile.Root,()=>app.Dispatcher.BeginInvoke(new Action(window.ShowFromSecondLaunch)));
                 if(firstRun is not null)window.ApplyFirstRunChoices(firstRun);
+                if(pointer&&PrivateProfileLocator.BesideProfileExists(AppFolder.Root))window.ShowStartupNotice("A Data folder next to Afterline.exe is not used: this install keeps its own folders. Nothing was changed.");
             }
             catch(ProfileAlreadyRunningException running) when(ActivationSignal.TrySignal(running.Root))
             {

@@ -14,8 +14,9 @@ internal static class FirstRunChecks
     internal static string ScreenshotFolderFor(string appFolder) => Path.Combine(appFolder, "Screen Capture");
 
     internal static bool IsCloudSynced(string path)
-        => path.Contains("OneDrive", StringComparison.OrdinalIgnoreCase) || path.Contains("Dropbox", StringComparison.OrdinalIgnoreCase)
-           || path.Contains("Google Drive", StringComparison.OrdinalIgnoreCase) || path.Contains("iCloudDrive", StringComparison.OrdinalIgnoreCase);
+        => path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(part =>
+            part.StartsWith("OneDrive", StringComparison.OrdinalIgnoreCase) || part.Equals("Dropbox", StringComparison.OrdinalIgnoreCase)
+            || part.Equals("Google Drive", StringComparison.OrdinalIgnoreCase) || part.Equals("iCloudDrive", StringComparison.OrdinalIgnoreCase));
 
     private static bool IsInside(string root, string path)
     {
@@ -40,7 +41,7 @@ internal static class FirstRunChecks
         if (IsCloudSynced(full)) return "This folder is synced to the cloud, which can lock files while Afterline writes." + MoveAdvice;
         string temp = tempPath ?? Path.GetTempPath();
         string downloads = downloadsPath ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-        if (IsInside(temp, full) || full.Contains(@"\AppData\Local\Temp\", StringComparison.OrdinalIgnoreCase) || full.EndsWith(@"\AppData\Local\Temp", StringComparison.OrdinalIgnoreCase))
+        if (IsInside(temp, full) || (tempPath is null && full.Contains(@"\AppData\Local\Temp\", StringComparison.OrdinalIgnoreCase) || full.EndsWith(@"\AppData\Local\Temp", StringComparison.OrdinalIgnoreCase)))
             return "Afterline is running from a temporary folder (for example inside a ZIP)." + MoveAdvice;
         if (IsInside(downloads, full)) return "Afterline is running from your Downloads folder." + MoveAdvice;
         foreach (var special in new[] { Environment.SpecialFolder.Windows, Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86 })

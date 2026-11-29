@@ -68,14 +68,15 @@ internal sealed class FirstRunWindow : Window
     internal void Go(int step)
     {
         if (step < 0 || step > 3) return;
-        if (step > 1 && FolderProblem.Length > 0 && _step <= 1) step = 1;
+        string problem = FolderProblem;
+        if (step > 1 && problem.Length > 0 && _step <= 1) step = 1;
         _step = step;
         _body.Content = step switch { 0 => WelcomePage(), 1 => FolderPage(), 2 => SettingsPage(), _ => SummaryPage() };
         _stepText.Text = "Step " + (step + 1) + " of 4";
         _back.Visibility = step == 0 ? Visibility.Hidden : Visibility.Visible;
         _skip.Visibility = step == 3 ? Visibility.Hidden : Visibility.Visible;
         _next.Content = step == 3 ? "Start Afterline" : "Next";
-        _next.IsEnabled = step != 3 || FolderProblem.Length == 0;
+        _next.IsEnabled = (step != 1 && step != 3) || problem.Length == 0;
         _dots.Children.Clear();
         for (int i = 0; i < 4; i++)
             _dots.Children.Add(new System.Windows.Shapes.Ellipse { Width = 7, Height = 7, Margin = new Thickness(3, 0, 3, 0), Fill = (Brush)FindResource(i == step ? "Accent" : "Border") });

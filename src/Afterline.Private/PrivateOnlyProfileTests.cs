@@ -170,6 +170,18 @@ internal static class PrivateOnlyProfileTests
                 Afterline.Services.AppFolder.TestRoot=halfProgram;
                 using(var resumed=Afterline.Services.PrivateProfileLocator.OpenBeside(halfProgram))Check(File.Exists(Path.Combine(halfData,"private-profile.json")),"An unfinished setup is completed on the next start");
                 Afterline.Services.AppFolder.TestRoot=progB;
+                // Saved log paths follow a moved program folder
+                using(var shelfProfile=Afterline.Services.PrivateProfileLocator.OpenBeside(progB))
+                {
+                    string oldFolder=New("OldProgramFolder");
+                    Afterline.Services.ProgramFolderMove.Rebase(shelfProfile,oldFolder);
+                    string oldLog=Path.Combine(oldFolder,"Logs","2026","chatlog.txt"),otherLog=Path.Combine(New("Elsewhere"),"x.txt");
+                    LogShelf.Save(shelfProfile,LogShelf.Opened(LogShelf.Opened(LogShelf.Empty(shelfProfile),oldLog),otherLog));
+                    Check(Afterline.Services.ProgramFolderMove.Rebase(shelfProfile,progB)==1,"A moved program folder updates the saved log paths that pointed into it");
+                    var shelfAfter=LogShelf.Load(shelfProfile,out string shelfWarning);
+                    Check(shelfWarning.Length==0&&shelfAfter.Recent.Contains(Path.Combine(progB,"Logs","2026","chatlog.txt"))&&shelfAfter.Recent.Contains(otherLog),"Saved log paths are rebased and other paths are left alone");
+                    Check(Afterline.Services.ProgramFolderMove.Rebase(shelfProfile,progB)==0,"Rebasing again changes nothing");
+                }
                 Check(Afterline.Services.PrivateProfileLocator.HasPointer(Path.Combine(progB,"no-pointer.json"))==false&&!Directory.GetFiles(progB,"*.json",SearchOption.TopDirectoryOnly).Any(),"A profile next to the program never writes a pointer file");
             }
             finally{Afterline.Services.AppFolder.TestRoot=null;}
