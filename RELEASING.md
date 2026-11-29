@@ -1,6 +1,6 @@
 # Releasing Afterline
 
-1. Set the same stable version in both projects. Update release notes.
+1. Set the same stable version in both projects. Add a section for that version to `CHANGELOG.md` first (headings New, Improved, Fixed; short plain sentences). The same text appears in the What's new window after an update and in the GitHub release notes (`build/ChangelogSection.ps1 -Version <version>` prints it). The build checks that the section exists.
 2. Build and run checks on Windows with the .NET 8 SDK. All test folders must be new and disposable.
 3. Verify the exact ZIP that will be uploaded, including checksums and absence of personal data, logs, PDBs and test projects. Test any rebuilt ZIP again.
 4. Have the owner approve the tested build, public text, release scope and exact message for every commit. Do not change repository visibility without approval.

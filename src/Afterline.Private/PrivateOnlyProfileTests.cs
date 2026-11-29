@@ -123,6 +123,18 @@ internal static class PrivateOnlyProfileTests
             bool reportedRunning=false;
             try{using var again=PrivateProfile.Open(owned);}catch(ProfileAlreadyRunningException){reportedRunning=true;}
             Check(reportedRunning,"A second open must report that the profile is already running");
+            string changelogSample="# Changelog\n\n## 2.0.1\n### New\n- A\n- B\n### Fixed\n- C\n\n## 2.0.0\n### New\n- Old\n";
+            var entry201=Afterline.Services.WhatsNew.Parse(changelogSample,"2.0.1");
+            Check(entry201 is not null&&entry201.Groups.Count==2&&entry201.Groups[0].Items.Count==2&&entry201.Groups[1].Heading=="Fixed"&&Afterline.Services.WhatsNew.Parse(changelogSample,"2.0.0")!.Groups[0].Items[0]=="Old"&&Afterline.Services.WhatsNew.Parse(changelogSample,"3.0.0") is null&&Afterline.Services.WhatsNew.Parse("","2.0.1") is null,"The changelog parser should return exactly the section of one version");
+            using(var seenProfile=PrivateProfile.Open(New("WhatsNewProfile")))
+            {
+                Check(Afterline.Services.WhatsNew.Take(seenProfile,"2.0.1",changelogSample) is not null,"A profile without a record (from 2.0.0) should see the new section");
+                Check(Afterline.Services.WhatsNew.Take(seenProfile,"2.0.1",changelogSample) is null&&Afterline.Services.WhatsNew.LoadSeen(seenProfile)=="2.0.1","The new section should be shown only once");
+                Check(Afterline.Services.WhatsNew.Take(seenProfile,"2.0.0",changelogSample) is null&&Afterline.Services.WhatsNew.LoadSeen(seenProfile)=="2.0.1","An older version must not show anything or lower the record");
+                Check(Afterline.Services.WhatsNew.Take(seenProfile,"2.0.2",changelogSample) is null&&Afterline.Services.WhatsNew.LoadSeen(seenProfile)=="2.0.2","A version without an entry shows nothing but is recorded");
+            }
+            string? embeddedChangelog=Afterline.Services.WhatsNew.EmbeddedText();
+            Check(embeddedChangelog is not null&&Afterline.Services.WhatsNew.Parse(embeddedChangelog,Afterline.PrivateCaptureWindow.CurrentVersionText()) is not null,"CHANGELOG.md must have an entry for the version being built");
             using var other=PrivateProfile.Open(New("Other"));
             Check(profile.OwnsLease&&other.OwnsLease&&profile.Id!=other.Id,"Independent profiles share ownership");
         }

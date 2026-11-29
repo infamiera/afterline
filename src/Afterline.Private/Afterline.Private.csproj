@@ -105,6 +105,9 @@
     <Compile Include="../Afterline/Services/PrivateProfileStartup.cs" Link="Services/PrivateProfileStartup.cs" />
     <Compile Include="../Afterline/Services/ProfileInstanceLease.cs" Link="Services/ProfileInstanceLease.cs" />
     <Compile Include="../Afterline/Services/ActivationSignal.cs" Link="Services/ActivationSignal.cs" />
+    <Compile Include="../Afterline/Services/WhatsNew.cs" Link="Services/WhatsNew.cs" />
+    <Compile Include="../Afterline/PrivateCaptureWindow.WhatsNew.cs" Link="PrivateCaptureWindow.WhatsNew.cs" />
+    <EmbeddedResource Include="../../CHANGELOG.md" LogicalName="CHANGELOG.md" />
     <Compile Include="../Afterline/Services/RawCaptureFailsafeService.cs" Link="Services/RawCaptureFailsafeService.cs" />
     <Compile Include="../Afterline/Services/ServerTimeService.cs" Link="Services/ServerTimeService.cs" />
     <Compile Include="../Afterline/Services/SessionJournal.cs" Link="Services/SessionJournal.cs" />

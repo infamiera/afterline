@@ -34,6 +34,7 @@ internal static class PrivateProfileStartup
                 profile=await Task.Run(()=>PrivateProfileLocator.Resolve(locator,()=>selection));
                 if(profile is null){app.Shutdown();return;}
                 PrivateProfileRuntime.Select(profile);
+                if(firstRun is not null)WhatsNew.MarkSeen(profile,PrivateCaptureWindow.CurrentVersionText());
                 var session=new AfterlineLagProductionSession(profile.DataRoot,privateProfile:profile);
                 var window=new PrivateCaptureWindow(session);
                 app.MainWindow=window;window.Show();
