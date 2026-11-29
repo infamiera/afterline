@@ -98,6 +98,18 @@ internal static class PrivateOnlyProfileTests
         {
             id=profile.Id;
             Refused(()=>{using var duplicate=PrivateProfile.Open(Path.Combine(owned,"."));},"Alias bypassed profile ownership");
+            int activations=0;
+            using(var listener=ActivationSignal.Listen(owned,()=>System.Threading.Interlocked.Increment(ref activations)))
+            {
+                Check(listener is not null&&ActivationSignal.TrySignal(owned),"A running copy should accept the second-launch signal");
+                for(int wait=0;wait<150&&System.Threading.Volatile.Read(ref activations)==0;wait++)System.Threading.Thread.Sleep(20);
+                Check(System.Threading.Volatile.Read(ref activations)==1,"The running copy should be asked to show its window once");
+                Check(!ActivationSignal.TrySignal(New("NoListener")),"A profile with no running copy has nothing to signal");
+            }
+            Check(!ActivationSignal.TrySignal(owned),"A copy that has closed cannot be signalled");
+            bool reportedRunning=false;
+            try{using var again=PrivateProfile.Open(owned);}catch(ProfileAlreadyRunningException){reportedRunning=true;}
+            Check(reportedRunning,"A second open must report that the profile is already running");
             using var other=PrivateProfile.Open(New("Other"));
             Check(profile.OwnsLease&&other.OwnsLease&&profile.Id!=other.Id,"Independent profiles share ownership");
         }

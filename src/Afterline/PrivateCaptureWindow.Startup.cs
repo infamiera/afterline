@@ -114,6 +114,16 @@ internal sealed partial class PrivateCaptureWindow
         Hide();
     }
 
+    // A second launch asks this copy to show itself instead of opening a second one.
+    internal void ShowFromSecondLaunch()
+    {
+        if (_leanClosing) return;
+        RestoreFromTray();
+        Topmost = true;
+        Topmost = false;
+        Activate();
+    }
+
     internal void RestoreFromTray()
     {
         Show();
