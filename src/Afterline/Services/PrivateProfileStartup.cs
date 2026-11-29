@@ -24,7 +24,7 @@ internal static class PrivateProfileStartup
                 if(!File.Exists(locator)&&!File.Exists(locator+".tmp"))
                 {
                     // First launch: the setup collects the choices; nothing is created until the user presses Start Afterline.
-                    var setup=new FirstRunWindow(AppContext.BaseDirectory);
+                    var setup=new FirstRunWindow(AppFolder.Root);
                     setup.ShowDialog();
                     firstRun=setup.Result;
                     if(firstRun is null){app.Shutdown();return;}

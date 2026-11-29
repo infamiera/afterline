@@ -78,7 +78,7 @@ internal static class ArchiveRootPreference
         if (full.Length > MaximumPathLength) return "That path is too long.";
         try { if (new DriveInfo(driveRoot).DriveType != DriveType.Fixed) return "Only folders on a fixed drive in this computer are supported."; }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException) { return "That drive cannot be used."; }
-        if (Inside(AppContext.BaseDirectory, full)) return "Choose a folder outside Afterline's own folder.";
+        if (Inside(AppFolder.Root, full)) return "Choose a folder outside Afterline's own folder.";
         foreach (var special in new[] { Environment.SpecialFolder.Windows, Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86 })
             if (Environment.GetFolderPath(special) is { Length: > 0 } system && Inside(system, full)) return "Choose a folder that is not a system folder.";
         if (Inside(profile.Root, full)) return "Choose a folder outside the private profile.";

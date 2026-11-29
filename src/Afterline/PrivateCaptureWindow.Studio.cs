@@ -15,7 +15,7 @@ internal sealed partial class PrivateCaptureWindow
         {
             if(_leanClosing)return;
             StudioLaunchRequests++;
-            string? error=(StudioOpen??(()=>StudioLauncher.TryOpen(AppContext.BaseDirectory)))();
+            string? error=(StudioOpen??(()=>StudioLauncher.TryOpen(AppFolder.Root)))();
             StudioLaunchStatus.Text=error??"Studio started.";
         };
         _navigation.Children.Add(OpenStudioButton);_navigation.Children.Add(StudioLaunchStatus);

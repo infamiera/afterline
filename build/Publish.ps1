@@ -13,10 +13,11 @@ foreach($item in @(@('Afterline.Private',$folder),@('Afterline.Studio',(Join-Pat
     if($LASTEXITCODE -ne 0){throw "Publish failed: $($item[0])"}
 }
 Get-ChildItem -LiteralPath $folder -Recurse -File -Filter createdump.exe|Remove-Item
+& (Join-Path $PSScriptRoot 'Layout.ps1') -PackageFolder $folder
 Copy-Item -LiteralPath (Join-Path $repo 'LICENSE') -Destination $folder
-[IO.File]::WriteAllText((Join-Path $folder 'START_HERE.md'),"# Afterline $version`n`nExtract the entire ZIP into a writable folder, run Afterline.exe and follow setup. Keep Studio and all included files together. Settings > Updates checks for updates only when requested. The application is not code-signed. Official downloads: https://github.com/infamiera/afterline/releases`n",[Text.UTF8Encoding]::new($false))
+[IO.File]::WriteAllText((Join-Path $folder 'START_HERE.md'),"# Afterline $version`n`nExtract the entire ZIP into a writable folder, run Afterline.exe and follow setup. Keep the app and Studio folders and all included files together. Settings > Updates checks for updates only when requested. The application is not code-signed. Official downloads: https://github.com/infamiera/afterline/releases`n",[Text.UTF8Encoding]::new($false))
 foreach($exe in @('Afterline.exe','Studio/Afterline Studio.exe')){
     if([Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $folder $exe)).ProductVersion -ne $version){throw 'Published version mismatch.'}
 }
-if(@(Get-ChildItem -LiteralPath (Join-Path $folder 'Studio') -Directory).Count){throw 'Unexpected Studio subfolders.'}
+if(@(Get-ChildItem -LiteralPath (Join-Path $folder 'Studio/app') -Directory).Count){throw 'Unexpected Studio subfolders.'}
 Write-Output "Published $version to $folder"
