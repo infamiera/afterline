@@ -44,4 +44,16 @@ internal static class StartupCommand
     // True when the stored command points at this exe.
     internal static bool Matches(string? stored, string exePath)
         => stored is not null && string.Equals(stored.Trim().Trim('"'), Path.GetFullPath(exePath), StringComparison.OrdinalIgnoreCase);
+
+    // True when the stored command points at an earlier copy of this program that no longer exists (the folder was moved or renamed).
+    internal static bool PointsToMissingCopy(string? stored, string exePath, Func<string, bool> exists)
+    {
+        if (string.IsNullOrWhiteSpace(stored) || Matches(stored, exePath)) return false;
+        try
+        {
+            string old = stored.Trim().Trim('"');
+            return string.Equals(Path.GetFileName(old), Path.GetFileName(exePath), StringComparison.OrdinalIgnoreCase) && !exists(old);
+        }
+        catch (ArgumentException) { return false; }
+    }
 }

@@ -57,6 +57,7 @@ internal sealed partial class PrivateCaptureWindow
     internal IStartupRegistry StartupRegistry = new RunKeyRegistry();
     internal Action? TrayExit;
     internal string StartupExePath = Environment.ProcessPath ?? string.Empty;
+    internal Func<string, bool> StartupFileExists = File.Exists;
 
     private void InitializeStartup()
     {
@@ -68,7 +69,7 @@ internal sealed partial class PrivateCaptureWindow
             _minimizeToTray = saved?.MinimizeToTray ?? false;
         }
         StateChanged += (_, _) => { if (_minimizeToTray && WindowState == WindowState.Minimized && !_leanClosing) HideToTray(); };
-        Loaded += (_, _) => ApplyStartMinimized();
+        Loaded += (_, _) => { ApplyStartMinimized(); if (!WindowPlacement.Active) RepointStartupEntry(); };
         Closed += (_, _) => { _tray?.Dispose(); _tray = null; };
         // Windows signing out or shutting down must never be held up by a window that hides on close.
         if (Application.Current is { } app) app.SessionEnding += (_, _) => _allowExit = true;
@@ -81,6 +82,18 @@ internal sealed partial class PrivateCaptureWindow
         e.Cancel = true;
         HideToTray();
         return true;
+    }
+
+    // Start with Windows stores the exe's path. If that copy was moved or renamed, point the entry at this copy so startup keeps working.
+    internal bool RepointStartupEntry()
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(StartupExePath) || !StartupCommand.PointsToMissingCopy(StartupRegistry.Get(), StartupExePath, StartupFileExists)) return false;
+            StartupRegistry.Set(StartupCommand.For(StartupExePath));
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException) { return false; }
     }
 
     // Called when the window has loaded: start minimized if asked (to the tray when that is on).
