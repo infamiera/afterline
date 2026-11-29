@@ -21,6 +21,10 @@ internal static class ArchiveRootPreference
     internal const string MarkerName = ".afterline-archive-root.json";
     internal const long MinimumFreeBytes = 1L * 1024 * 1024 * 1024;
     internal const int MaximumPathLength = 200;
+    internal const string LogsFolderName = "Logs";
+
+    // The Logs folder next to the program: the only place inside the program folder that may hold logs.
+    internal static string LogsBesideProgram => Path.Combine(PrivateProfile.Full(AppFolder.Root), LogsFolderName);
 
     internal static string PathFor(PrivateProfile profile) => Path.Combine(profile.DataRoot, "archive-root.json");
 
@@ -67,7 +71,9 @@ internal static class ArchiveRootPreference
     // ---- validation ---------------------------------------------------------------------------------------------------------
 
     // Returns null when the folder can be used, otherwise a short reason for the user.
-    internal static string? Validate(PrivateProfile profile, string? folder)
+    // existingChoice is true for a folder that is already in use (checked again at every start): a folder that contains the program,
+    // which an earlier version accepted, keeps working. New requests must not contain the program folder.
+    internal static string? Validate(PrivateProfile profile, string? folder, bool existingChoice = false)
     {
         if (string.IsNullOrWhiteSpace(folder) || folder.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || !Path.IsPathFullyQualified(folder)) return "Choose a full folder path.";
         if (folder.StartsWith(@"\\", StringComparison.Ordinal)) return "Network folders are not supported.";
@@ -78,7 +84,9 @@ internal static class ArchiveRootPreference
         if (full.Length > MaximumPathLength) return "That path is too long.";
         try { if (new DriveInfo(driveRoot).DriveType != DriveType.Fixed) return "Only folders on a fixed drive in this computer are supported."; }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException) { return "That drive cannot be used."; }
-        if (Inside(AppFolder.Root, full)) return "Choose a folder outside Afterline's own folder.";
+        string appRoot = PrivateProfile.Full(AppFolder.Root), appLogs = Path.Combine(appRoot, LogsFolderName);
+        if (!existingChoice && Inside(full, appRoot)) return "Choose a folder that does not contain Afterline's program files. Use the Logs folder next to them instead.";
+        if (!Inside(full, appRoot) && Inside(appRoot, full) && !PrivateProfile.Same(full, appLogs)) return "Next to the program, only a folder named Logs can be used: " + appLogs;
         foreach (var special in new[] { Environment.SpecialFolder.Windows, Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86 })
             if (Environment.GetFolderPath(special) is { Length: > 0 } system && Inside(system, full)) return "Choose a folder that is not a system folder.";
         if (Inside(profile.Root, full)) return "Choose a folder outside the private profile.";
@@ -104,6 +112,19 @@ internal static class ArchiveRootPreference
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { try { if (File.Exists(probe)) File.Delete(probe); } catch (IOException) { } return "Afterline cannot write to that folder."; }
         return null;
+    }
+
+    // True when the folder holds the Afterline marker of this profile.
+    private static bool OwnMarker(PrivateProfile profile, string folder)
+    {
+        try
+        {
+            string markerPath = Path.Combine(folder, MarkerName);
+            if (!File.Exists(markerPath)) return false;
+            var marker = PrivateProfile.ReadJson<Marker>(markerPath, 4096);
+            return marker.Version == 1 && marker.Kind == "Afterline.ArchiveRoot" && marker.ProfileId == profile.Id;
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { return false; }
     }
 
     private static bool Inside(string root, string path)
@@ -190,11 +211,13 @@ internal static class ArchiveRootPreference
             return;
         }
         if (current.Length == 0) return;
-        string? bad = Validate(profile, current);
+        string? bad = Validate(profile, current, true);
         if (bad is null && !File.Exists(Path.Combine(current, MarkerName))) bad = "The Afterline marker in that folder is missing.";
         if (bad is not null)
         {
-            profile.ArchiveRootWarning = "The custom logs folder is not available. " + bad + " The default logs folder is used until it is back.";
+            string hint = OwnMarker(profile, LogsBesideProgram) && !Inside(current, LogsBesideProgram)
+                ? " A Logs folder from this profile exists next to the program: use Set path to choose it." : "";
+            profile.ArchiveRootWarning = "The custom logs folder is not available. " + bad + " The default logs folder is used until it is back." + hint;
             return;
         }
         profile.ExternalArchiveRoot = PrivateProfile.Full(current);

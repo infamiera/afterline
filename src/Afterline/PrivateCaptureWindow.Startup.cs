@@ -69,7 +69,7 @@ internal sealed partial class PrivateCaptureWindow
             _minimizeToTray = saved?.MinimizeToTray ?? false;
         }
         StateChanged += (_, _) => { if (_minimizeToTray && WindowState == WindowState.Minimized && !_leanClosing) HideToTray(); };
-        Loaded += (_, _) => { ApplyStartMinimized(); if (!WindowPlacement.Active) RepointStartupEntry(); };
+        Loaded += (_, _) => { ApplyStartMinimized(); if (!WindowPlacement.Active) { RepointStartupEntry(); QueueWhatsNew(); } };
         Closed += (_, _) => { _tray?.Dispose(); _tray = null; };
         // Windows signing out or shutting down must never be held up by a window that hides on close.
         if (Application.Current is { } app) app.SessionEnding += (_, _) => _allowExit = true;
