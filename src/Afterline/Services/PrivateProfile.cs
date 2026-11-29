@@ -91,7 +91,7 @@ internal sealed class PrivateProfile : IDisposable
         if(expectedId is not null&&!existing)throw new IOException("The selected private profile is missing; no replacement was created.");
         if(!existing&&Directory.Exists(root)&&Directory.EnumerateFileSystemEntries(root).Any(path=>Path.GetFileName(path)!=".afterline-instance.lock"))
             throw new IOException("Choose a new empty folder. Existing data is not adopted.");
-        if(!ProfileInstanceLease.TryAcquire(root,out var lease))throw new IOException("This private profile is already running.");
+        if(!ProfileInstanceLease.TryAcquire(root,out var lease))throw new ProfileAlreadyRunningException(root);
         PrivateProfile? result=null;
         try
         {

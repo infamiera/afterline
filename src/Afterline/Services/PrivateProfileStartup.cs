@@ -5,6 +5,7 @@ namespace Afterline.Services;
 
 internal static class PrivateProfileStartup
 {
+    private static ActivationSignal? _activation;
     internal static bool IsActive { get; private set; }
     internal static bool TryStart(App app,string[] args)
     {
@@ -36,7 +37,13 @@ internal static class PrivateProfileStartup
                 var session=new AfterlineLagProductionSession(profile.DataRoot,privateProfile:profile);
                 var window=new PrivateCaptureWindow(session);
                 app.MainWindow=window;window.Show();
+                _activation=ActivationSignal.Listen(profile.Root,()=>app.Dispatcher.BeginInvoke(new Action(window.ShowFromSecondLaunch)));
                 if(firstRun is not null)window.ApplyFirstRunChoices(firstRun);
+            }
+            catch(ProfileAlreadyRunningException running) when(ActivationSignal.TrySignal(running.Root))
+            {
+                // Another copy owns this profile: it was asked to show its window, so there is nothing more to do here.
+                app.Shutdown(0);
             }
             catch(Exception ex)
             {
