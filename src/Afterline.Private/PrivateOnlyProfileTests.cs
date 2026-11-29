@@ -44,7 +44,20 @@ internal static class PrivateOnlyProfileTests
             id=profile.Id;
             Check(profile.ArchiveRoot==profile.DefaultArchiveRoot&&profile.ExternalArchiveRoot is null&&profile.ArchiveRootWarning.Length==0,"A new profile must use its own logs folder");
             Check(ArchiveRootPreference.Validate(profile,"relative\\path") is not null&&ArchiveRootPreference.Validate(profile,@"\\server\share\logs") is not null&&ArchiveRootPreference.Validate(profile,Path.GetPathRoot(root)!) is not null,"Relative, network and drive-root folders must be refused");
-            Check(ArchiveRootPreference.Validate(profile,Path.Combine(home,"Data")) is not null&&ArchiveRootPreference.Validate(profile,Path.Combine(AppContext.BaseDirectory,"Logs")) is not null&&ArchiveRootPreference.Validate(profile,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"Temp")) is not null,"Folders inside the profile, the app or Windows must be refused");
+            Check(ArchiveRootPreference.Validate(profile,Path.Combine(home,"Data")) is not null&&ArchiveRootPreference.Validate(profile,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"Temp")) is not null,"Folders inside the profile or Windows must be refused");
+            string appFolder=Afterline.Services.AppFolder.Root,appLogs=Path.Combine(appFolder,"Logs"),appOther=Path.Combine(appFolder,"Other");
+            bool createdLogs=!Directory.Exists(appLogs);
+            try
+            {
+                Directory.CreateDirectory(appLogs);Directory.CreateDirectory(appOther);
+                Check(ArchiveRootPreference.Validate(profile,appFolder) is not null&&ArchiveRootPreference.Validate(profile,Path.GetDirectoryName(appFolder)!) is not null,"The program folder and any folder containing it must be refused");
+                Check(ArchiveRootPreference.Validate(profile,appOther) is not null&&ArchiveRootPreference.Validate(profile,Path.Combine(appFolder,".update")) is not null,"Next to the program only a Logs folder may be used");
+                Check(ArchiveRootPreference.Validate(profile,appLogs) is null,"A Logs folder next to the program should be accepted: "+ArchiveRootPreference.Validate(profile,appLogs));
+            }
+            finally
+            {
+                try{Directory.Delete(appOther);if(createdLogs)Directory.Delete(appLogs);}catch(IOException){}
+            }
             Check(ArchiveRootPreference.Validate(profile,New("Missing")) is not null,"A missing folder must be refused");
             string target=New("JunctionTarget"),link=New("Junction");Directory.CreateDirectory(target);
             using(var mk=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe","/c mklink /J \""+link+"\" \""+target+"\""){CreateNoWindow=true,UseShellExecute=false})!)mk.WaitForExit();

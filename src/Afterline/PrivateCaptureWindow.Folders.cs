@@ -39,11 +39,13 @@ internal sealed partial class PrivateCaptureWindow
         if (!useDefault && ArchiveRootPreference.Validate(profile, chosen) is { } problem) { SettingNotice("logsFolder", problem); return; }
         string target = useDefault ? "" : PrivateProfile.Full(chosen);
         string future = ArchiveRootPreference.PendingRequest(profile) ?? profile.ExternalArchiveRoot ?? "";
-        string stagedMessage = target.Length == 0 ? "Not saved yet. The default folder is used from the next start." : "Not saved yet. Used from the next start; old logs stay where they are.";
+        bool besideProgram = target.Length != 0 && PrivateProfile.Same(target, ArchiveRootPreference.LogsBesideProgram);
+        string moveHint = besideProgram ? " Close Afterline first, then move your existing log folders (such as 2025 and 2026) into it yourself; Afterline does not move them." : " Old logs stay where they are.";
+        string stagedMessage = target.Length == 0 ? "Not saved yet. The default folder is used from the next start." : "Not saved yet. Used from the next start." + moveHint;
         Stage("logsFolder", !string.Equals(future, target, StringComparison.OrdinalIgnoreCase), () =>
         {
             ArchiveRootPreference.SetRequest(profile, target);
-            SettingNotice("logsFolder", target.Length == 0 ? "Saved. The default folder is used from the next start." : "Saved. Used from the next start; old logs stay where they are.", RowNoticeKind.Info);
+            SettingNotice("logsFolder", target.Length == 0 ? "Saved. The default folder is used from the next start." : "Saved. Used from the next start." + moveHint, RowNoticeKind.Info);
             return true;
         }, () => SetRowMessage("logsFolder", ""));
         SettingNotice("logsFolder", _draft.ContainsKey("logsFolder") ? stagedMessage : "", RowNoticeKind.Info);

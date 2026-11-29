@@ -129,7 +129,7 @@ internal static class UpdateFixtures
         // The whole window flow with a fake program folder
         string app = Path.Combine(work, "app"), profile = Path.Combine(work, "profile");
         Directory.CreateDirectory(Path.Combine(app, "Studio")); Directory.CreateDirectory(profile);
-        File.WriteAllText(Path.Combine(app, "Afterline.exe"), "old program"); File.WriteAllText(Path.Combine(app, "Studio", "Afterline Studio.exe"), "old studio"); File.WriteAllText(Path.Combine(app, "old-only.txt"), "gone after update");
+        File.WriteAllText(Path.Combine(app, "Afterline.exe"), "old program"); File.WriteAllText(Path.Combine(app, "Studio", "Afterline Studio.exe"), "old studio"); File.WriteAllText(Path.Combine(app, "old-only.txt"), "stays after update");
         File.WriteAllText(Path.Combine(profile, "chat.txt"), "my chat"); File.WriteAllText(Path.Combine(work, "profile-location.json"), "{}");
         string profileBefore = Snapshot(profile), locatorBefore = File.ReadAllText(Path.Combine(work, "profile-location.json"));
         string appBefore = Snapshot(app);
@@ -188,7 +188,7 @@ internal static class UpdateFixtures
         Stage(app, "9.0.0");
         var outcome = UpdateApplier.Apply(app, () => { UpdateApplier.Confirm(app); return UpdateApplier.IsConfirmed(app); }, () => throw new IOException("must not start the old program"));
         Check(outcome == UpdateOutcome.Installed && File.ReadAllText(Path.Combine(app, "Afterline.exe")) == "new program 9.0.0" && File.Exists(Path.Combine(app, "Studio", "Afterline Studio.exe"))
-            && !File.Exists(Path.Combine(app, "old-only.txt")) && !Directory.Exists(Path.Combine(app, ".update", "rollback")), "swap installs the new files and drops the rollback copy");
+            && File.ReadAllText(Path.Combine(app, "old-only.txt")) == "stays after update" && !Directory.Exists(Path.Combine(app, ".update", "rollback")), "swap installs the new files, keeps files that are not part of the program and drops the rollback copy");
         Check(UpdateApplier.StartupClean(app, () => false, false) == "" && !Directory.Exists(Path.Combine(app, ".update")) && !Directory.GetFileSystemEntries(app).Any(x => x.Contains(".update") || x.Contains("rollback") || x.EndsWith(".part")), "nothing is left after a successful update");
         Check(Snapshot(profile) == profileBefore && File.ReadAllText(Path.Combine(work, "profile-location.json")) == locatorBefore, "profile folder and locator untouched");
 
@@ -213,6 +213,38 @@ internal static class UpdateFixtures
         UpdateApplier.StartupClean(app, () => false, false);
         Check(Snapshot(app) == appBefore && !Directory.Exists(Path.Combine(app, ".update")), "cleaned after a locked-file undo");
 
+        // The user's Logs and screenshot folders beside the program are never moved, replaced or deleted
+        ResetApp(app); AddUserFolders(app);
+        appBefore = Snapshot(app);
+        string logFile = Path.Combine(app, "Logs", "2026", "11 - November", "Chatlog 29-November-2026.txt");
+        Stage(app, "9.0.0");
+        using (var openLog = new FileStream(logFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            outcome = UpdateApplier.Apply(app, () => { UpdateApplier.Confirm(app); return UpdateApplier.IsConfirmed(app); }, () => throw new IOException("must not start the old program"));
+        Check(outcome == UpdateOutcome.Installed && File.ReadAllText(Path.Combine(app, "Afterline.exe")) == "new program 9.0.0" && File.ReadAllText(logFile) == "my chat line"
+            && File.ReadAllText(Path.Combine(app, "Logs", "2019-note.txt")) == "old year" && File.ReadAllText(Path.Combine(app, "Screen Capture", "shot.png")) == "image", "an update keeps the logs and screenshots beside the program, even a log that is open");
+        UpdateApplier.StartupClean(app, () => false, false);
+        ResetApp(app); AddUserFolders(app);
+        appBefore = Snapshot(app);
+        Stage(app, "9.0.0");
+        oldStarted = false;
+        outcome = UpdateApplier.Apply(app, () => false, () => oldStarted = true);
+        Check(outcome == UpdateOutcome.RolledBack && oldStarted && Snapshot(app, true) == appBefore, "a new version that does not start is undone and the user folders are unchanged");
+        UpdateApplier.StartupClean(app, () => false, false);
+        ResetApp(app); AddUserFolders(app);
+        appBefore = Snapshot(app);
+        Stage(app, "9.0.0");
+        using (var lockedExe = new FileStream(Path.Combine(app, "Afterline.exe"), FileMode.Open, FileAccess.Read, FileShare.None))
+            outcome = UpdateApplier.Apply(app, () => throw new IOException("must not start the new program"), () => oldStarted = true);
+        Check(outcome == UpdateOutcome.RolledBack && Snapshot(app, true) == appBefore, "a locked program file undoes the update and the user folders are unchanged");
+        UpdateApplier.StartupClean(app, () => false, false);
+        ResetApp(app); AddUserFolders(app);
+        appBefore = Snapshot(app);
+        Stage(app, "9.0.0");
+        File.WriteAllText(Path.Combine(app, ".update", "staging", "Afterline-9.0.0-Windows-x64", "Logs"), "a package file with the name of the user's folder");
+        oldStarted = false;
+        outcome = UpdateApplier.Apply(app, () => throw new IOException("must not start the new program"), () => oldStarted = true);
+        Check(outcome == UpdateOutcome.NotStarted && oldStarted && Snapshot(app, true) == appBefore && UpdateApplier.StartupClean(app, () => false, false).Contains("not an Afterline file"), "a package file that would replace a user folder is refused and nothing changes");
+
         // A helper that is still running keeps its folder; an unconfirmed rollback copy is never deleted
         ResetApp(app);
         Stage(app, "9.0.0");
@@ -227,7 +259,17 @@ internal static class UpdateFixtures
     {
         UpdateApplier.DeleteFolder(app);
         Directory.CreateDirectory(Path.Combine(app, "Studio"));
-        File.WriteAllText(Path.Combine(app, "Afterline.exe"), "old program"); File.WriteAllText(Path.Combine(app, "Studio", "Afterline Studio.exe"), "old studio"); File.WriteAllText(Path.Combine(app, "old-only.txt"), "gone after update");
+        File.WriteAllText(Path.Combine(app, "Afterline.exe"), "old program"); File.WriteAllText(Path.Combine(app, "Studio", "Afterline Studio.exe"), "old studio"); File.WriteAllText(Path.Combine(app, "old-only.txt"), "stays after update");
+    }
+
+    // The user's own logs and screenshot folders beside the program, as in a real install.
+    private static void AddUserFolders(string app)
+    {
+        string month = Path.Combine(app, "Logs", "2026", "11 - November");
+        Directory.CreateDirectory(month); Directory.CreateDirectory(Path.Combine(app, "Screen Capture"));
+        File.WriteAllText(Path.Combine(month, "Chatlog 29-November-2026.txt"), "my chat line");
+        File.WriteAllText(Path.Combine(app, "Logs", "2019-note.txt"), "old year");
+        File.WriteAllText(Path.Combine(app, "Screen Capture", "shot.png"), "image");
     }
 
     private static string Snapshot(string folder, bool ignoreUpdate)

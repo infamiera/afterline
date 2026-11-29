@@ -6,8 +6,8 @@ namespace Afterline.Services;
 internal enum UpdateOutcome { Installed, RolledBack, NotStarted }
 
 // Swaps the program files after the old program has exited, keeps one rollback copy until the new version has started
-// successfully, and removes everything it created. Only files inside the program folder are touched: never the profile folder
-// and never the profile locator.
+// successfully, and removes everything it created. Only the files that the new package ships are touched. Everything else in
+// the program folder (such as the Logs folder) and the profile folder and locator are never touched.
 internal static class UpdateApplier
 {
     internal const string FolderName = ".update";
@@ -44,8 +44,28 @@ internal static class UpdateApplier
         foreach (string dir in Directory.GetDirectories(source)) CopyFolder(dir, Path.Combine(target, Path.GetFileName(dir)));
     }
 
-    private static IEnumerable<string> ProgramEntries(string appFolder)
-        => Directory.GetFileSystemEntries(appFolder).Where(entry => !string.Equals(Path.GetFileName(entry), FolderName, StringComparison.OrdinalIgnoreCase)).ToList();
+    // The program files are exactly the top-level names that the new package ships (and that exist in the program folder now).
+    // Any other file or folder beside the program (for example the Logs folder) is never moved, replaced or deleted.
+    private static List<string> ProgramEntries(string appFolder, string packageRoot)
+        => Directory.GetFileSystemEntries(packageRoot)
+            .Select(entry => Path.GetFileName(entry))
+            .Where(name => !string.Equals(name, FolderName, StringComparison.OrdinalIgnoreCase))
+            .Select(name => Path.Combine(appFolder, name))
+            .Where(path => File.Exists(path) || Directory.Exists(path))
+            .ToList();
+
+    // A package name that is a file where the user has a folder (or the other way round) would destroy or hide user data.
+    private static string? NameClash(string appFolder, string packageRoot)
+    {
+        foreach (string entry in Directory.GetFileSystemEntries(packageRoot))
+        {
+            string name = Path.GetFileName(entry);
+            if (string.Equals(name, FolderName, StringComparison.OrdinalIgnoreCase)) return name;
+            string existing = Path.Combine(appFolder, name);
+            if (Directory.Exists(entry) ? File.Exists(existing) : Directory.Exists(existing)) return name;
+        }
+        return null;
+    }
 
     private static void MoveEntry(string from, string to)
     {
@@ -53,10 +73,10 @@ internal static class UpdateApplier
     }
 
     // Moves the rollback copy back. When new files were already copied in, they are removed first.
-    private static void Restore(string appFolder, bool clearFirst)
+    private static void Restore(string appFolder, string packageRoot, bool clearFirst)
     {
         if (clearFirst)
-            foreach (string entry in ProgramEntries(appFolder))
+            foreach (string entry in ProgramEntries(appFolder, packageRoot))
                 Retry(() => { if (Directory.Exists(entry)) DeleteFolder(entry); else File.Delete(entry); });
         string rollback = Rollback(appFolder);
         if (!Directory.Exists(rollback)) return;
@@ -75,13 +95,14 @@ internal static class UpdateApplier
     {
         string root = ReleaseUpdater.FindProgramRoot(Staging(appFolder)) ?? "";
         if (root.Length == 0 || !File.Exists(Path.Combine(appFolder, "Afterline.exe"))) { Write(appFolder, "The update could not start because its files were missing."); return UpdateOutcome.NotStarted; }
+        if (NameClash(appFolder, root) is { } clash) { Write(appFolder, "The update was not installed because \"" + clash + "\" in the program folder is not an Afterline file. Move it elsewhere and try again. Nothing was changed."); startOld(); return UpdateOutcome.NotStarted; }
         string rollback = Rollback(appFolder);
         bool copying = false;
         try
         {
             DeleteFolder(rollback);
             Directory.CreateDirectory(rollback);
-            foreach (string entry in ProgramEntries(appFolder))
+            foreach (string entry in ProgramEntries(appFolder, root))
             {
                 string name = Path.GetFileName(entry);
                 Retry(() => MoveEntry(entry, Path.Combine(rollback, name)));
@@ -91,19 +112,19 @@ internal static class UpdateApplier
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return Undo(appFolder, copying, "The update could not replace the program files (" + ex.Message + "). Your previous version was restored.", startOld);
+            return Undo(appFolder, root, copying, "The update could not replace the program files (" + ex.Message + "). Your previous version was restored.", startOld);
         }
         bool started;
         try { started = startNew(); } catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception) { started = false; }
-        if (!started) return Undo(appFolder, true, "The new version did not start, so your previous version was restored.", startOld);
+        if (!started) return Undo(appFolder, root, true, "The new version did not start, so your previous version was restored.", startOld);
         DeleteFolder(rollback);
         Write(appFolder, "");
         return UpdateOutcome.Installed;
     }
 
-    private static UpdateOutcome Undo(string appFolder, bool clearFirst, string message, Action startOld)
+    private static UpdateOutcome Undo(string appFolder, string packageRoot, bool clearFirst, string message, Action startOld)
     {
-        try { Restore(appFolder, clearFirst); }
+        try { Restore(appFolder, packageRoot, clearFirst); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Write(appFolder, "The update failed and your previous files could not be put back automatically (" + ex.Message + "). They are in " + Rollback(appFolder) + ".");

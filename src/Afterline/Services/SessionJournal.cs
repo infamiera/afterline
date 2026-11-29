@@ -508,7 +508,7 @@ public sealed class SessionJournal
             DateTime now = serverNow ?? _state?.LastMessageAt ?? DateTime.UtcNow;
             string destination = UniquePath(
                 downloadsFolder,
-                $"Chatlog Export [{now:dd-MMMM-yyyy - HH-mm-ss}]",
+                "Chatlog Export [" + now.ToString("dd-MMMM-yyyy - HH-mm-ss", CultureInfo.InvariantCulture) + "]",
                 ".txt");
             if (_state is not null &&
                 File.Exists(AppPaths.LastSessionCacheFile))
