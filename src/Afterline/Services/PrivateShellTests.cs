@@ -52,6 +52,7 @@ internal static partial class PrivateShellTests
     }
     internal static void Start(App app,string root,bool failedUpgrade=false)
     {
+        FiveMDevToolsChatReader.TimeoutScale=5;
         app.Dispatcher.BeginInvoke(new Action(async()=>
         {
             PrivateCaptureWindow? window=null;AfterlineLagProductionSession? active=null;

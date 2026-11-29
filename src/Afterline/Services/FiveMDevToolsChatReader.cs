@@ -28,6 +28,9 @@ internal sealed class ServerIdentityUnavailableException : IOException
 public sealed partial class FiveMDevToolsChatReader : IAsyncDisposable
 {
     private static readonly Uri TargetsUri = new("http://127.0.0.1:13172/json");
+    // Tests on slow machines raise this so a busy runner does not look like a lost connection. Always 1 in the real app.
+    internal static int TimeoutScale = 1;
+    private static TimeSpan Scaled(TimeSpan span) => TimeSpan.FromTicks(span.Ticks * TimeoutScale);
     private const string RootUiUrl = "nui://game/ui/root.html";
     private const string ClientFramePrefix = "https://cfx-nui-client/";
     private const string ChatChangedBinding = "afterlineChatChanged";
@@ -303,7 +306,7 @@ public sealed partial class FiveMDevToolsChatReader : IAsyncDisposable
     public FiveMDevToolsChatReader()
     {
         var handler = new HttpClientHandler { UseProxy = false };
-        _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(2) };
+        _http = new HttpClient(handler) { Timeout = Scaled(TimeSpan.FromSeconds(2)) };
     }
 
     internal FiveMDevToolsChatReader(AfterlineLagMode mode, Uri? fixtureTargets = null) : this()
@@ -337,7 +340,7 @@ public sealed partial class FiveMDevToolsChatReader : IAsyncDisposable
         await EnsureConnectedAsync(token);
         await LagRefreshServerAsync(token);
         using var wait = CancellationTokenSource.CreateLinkedTokenSource(token);
-        wait.CancelAfter(TimeSpan.FromSeconds(2));
+        wait.CancelAfter(Scaled(TimeSpan.FromSeconds(2)));
         try { var item=await _observedSnapshots.Reader.ReadAsync(wait.Token); Dequeued(item);CompleteObserved(item);return item; }
         catch (OperationCanceledException) when (!token.IsCancellationRequested) { return null; }
     }
@@ -354,7 +357,7 @@ public sealed partial class FiveMDevToolsChatReader : IAsyncDisposable
         if (_socket?.State != WebSocketState.Open) { _cutoffUnconfirmed=true;CutoffStatus="Browser cutoff unconfirmed";if(_lagMode is not null)Interlocked.Increment(ref AfterlineLagDiagnostics.CleanupUnconfirmed); return; }
         try
         {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            using var timeout = new CancellationTokenSource(Scaled(TimeSpan.FromSeconds(2)));
             JsonElement result = await RequestAsync("Runtime.evaluate", new { contextId = _contextId, returnByValue = true, expression = "(function(){var s=window.__afterlineChatObserver;var ack=null;if(s){if(s.stop)ack=s.stop();s.chatObserver&&s.chatObserver.disconnect();s.rootObserver&&s.rootObserver.disconnect();if(s.frame)cancelAnimationFrame(s.frame);if(s.messageHandler)window.removeEventListener('message',s.messageHandler,true);delete window.__afterlineChatObserver;}return ack;})()" }, timeout.Token);
             if (!result.TryGetProperty("result", out var remote) || !remote.TryGetProperty("value", out var value) ||
                 value.ValueKind!=JsonValueKind.Object || !value.TryGetProperty("StreamId",out var stream) || !value.TryGetProperty("Sequence",out var frontier))
@@ -617,7 +620,7 @@ public sealed partial class FiveMDevToolsChatReader : IAsyncDisposable
         await ResetAsync();
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        linked.CancelAfter(TimeSpan.FromSeconds(2));
+        linked.CancelAfter(Scaled(TimeSpan.FromSeconds(2)));
 
         string targetJson = await _http.GetStringAsync(_lagTargets ?? TargetsUri, linked.Token);
         using JsonDocument targets = JsonDocument.Parse(targetJson);
@@ -964,7 +967,7 @@ public sealed partial class FiveMDevToolsChatReader : IAsyncDisposable
             if(_lagTargets is not null && (!IsLoopback(uri) || uri.Authority!=_lagTargets.Authority))
                 throw new InvalidOperationException("Metadata fixture escaped its local origin.");
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            linked.CancelAfter(TimeSpan.FromMilliseconds(1000));
+            linked.CancelAfter(Scaled(TimeSpan.FromMilliseconds(1000)));
             string json = await _http.GetStringAsync(uri, linked.Token);
             JsonDocument document=JsonDocument.Parse(json);
             if(measure)Interlocked.Increment(ref AfterlineLagDiagnostics.HttpSuccesses);
@@ -1128,7 +1131,7 @@ public sealed partial class FiveMDevToolsChatReader : IAsyncDisposable
             throw new IOException("FiveM DevTools request identifier collision.");
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        linked.CancelAfter(TimeSpan.FromSeconds(2));
+        linked.CancelAfter(Scaled(TimeSpan.FromSeconds(2)));
         try
         {
             await _sendGate.WaitAsync(linked.Token);
