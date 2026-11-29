@@ -1,0 +1,25 @@
+# Build output and local tooling
+.vs/
+**/bin/
+**/obj/
+artifacts/
+publish/
+TestResults/
+*.user
+*.suo
+*.pdb
+*.log
+*.tmp
+*.bak
+*.zip
+# User data and credentials
+*.afterlineproj
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.pem
+*.key
+Thumbs.db
+.DS_Store

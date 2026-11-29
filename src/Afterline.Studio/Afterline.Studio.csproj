@@ -1,0 +1,78 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType><TargetFramework>net8.0-windows</TargetFramework><UseWPF>true</UseWPF><Nullable>enable</Nullable><ImplicitUsings>disable</ImplicitUsings><UseWindowsForms>true</UseWindowsForms><EnableDefaultItems>false</EnableDefaultItems><AssemblyName>Afterline Studio</AssemblyName><RootNamespace>Afterline.Studio</RootNamespace><RuntimeIdentifier>win-x64</RuntimeIdentifier><SelfContained>true</SelfContained><PublishSingleFile>false</PublishSingleFile><DebugType>None</DebugType><Version>2.0.0</Version><SatelliteResourceLanguages>en</SatelliteResourceLanguages><IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion><Product>Afterline Studio</Product><Description>Private screenshot and chat editor</Description><ApplicationIcon>../Afterline/Assets/Afterline.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs"/><Compile Include="StudioDocument.cs"/><Compile Include="StudioProjectCodec.cs"/><Compile Include="StudioJobs.cs"/><Compile Include="StudioLifetime.cs"/><Compile Include="FoundationTests.cs"/>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Workspace/CanaryEditorShortcutsWindow.cs"/>
+    <Compile Include="Workspace/EditorBaseSizeWindowV081.cs"/>
+    <Compile Include="Workspace/EditorCropWindow.cs"/>
+    <Compile Include="Workspace/EditorFullscreenWindow.cs"/>
+    <Compile Include="Workspace/EditorPreferences.cs"/>
+    <Compile Include="Workspace/StudioTextProofing.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.Editor.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorAdvancedLayersV068.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorAlignmentV062.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorAutosaveV073.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorBasePaintV1.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorTextBlocksV1.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorCanaryGuides.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorCanaryHotfixV069.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorCanaryRefinementV2.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorCanaryWorkspace.Chrome.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorCanaryWorkspace.Core.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorCanaryWorkspace.Filters.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorCanaryWorkspace.Selection.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorCollageV081.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorCompactWorkspaceV078.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorContentBoundaryV083.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorCreativeToolsV081.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorExplorerDropV078.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorFontsV071.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorLayerPresentationV080.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorMarkup.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorMediaV060.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorObjectSelectionV2.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorPositioningV061.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorPreferences.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorProjectsV067.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorRendering.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorSelectionGuardV067.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorSidebarCollapseV072.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorTextBlurV093.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorTextEffects.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorV041.Colors.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorV041.Core.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorV041.Preview.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorV041.Tools.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.EditorWorkspaceV067.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.Menus.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.ShortcutParser.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.Shell.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.Dock.cs"/><Compile Include="Workspace/StudioWorkspace.Recovery.cs"/><Compile Include="StudioRecovery.cs"/>
+    <Compile Include="StudioDialog.cs"/>
+    <Compile Include="WindowPlacement.cs"/>
+    <Compile Include="../Afterline/GlobalUsings.cs" Link="Shared/GlobalUsings.cs"/>
+    <Compile Include="../Afterline/Models/ChatColorData.cs" Link="Shared/Models/ChatColorData.cs"/>
+    <Compile Include="../Afterline/Services/EditorChatFormatter.cs" Link="Shared/Services/EditorChatFormatter.cs"/>
+    <Compile Include="../Afterline/Services/ChatTypographyService.cs" Link="Shared/Services/ChatTypographyService.cs"/>
+    <Compile Include="../Afterline/Services/ChatColorReliabilityService.cs" Link="Shared/Services/ChatColorReliabilityService.cs"/>
+    <Compile Include="../Afterline/Services/ChatColorSidecarService.cs" Link="Shared/Services/ChatColorSidecarService.cs"/>
+    <Compile Include="../Afterline/Services/UnifiedChatFormatter.cs" Link="Shared/Services/UnifiedChatFormatter.cs"/>
+    <Compile Include="StudioWorkspace.cs"/><Compile Include="StudioStorage.cs"/>
+    <Compile Include="Workspace/LayerSizeWindowV068.cs"/>
+    <Compile Include="Workspace/TextPromptWindow.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.ContextMenus.cs"/>
+    <Compile Include="Workspace/StudioWorkspace.FileDrop.cs"/>
+    <Compile Include="../Afterline/Services/ChatColorRefinementsV045.cs" Link="Shared/Services/ChatColorRefinementsV045.cs"/>
+    <Compile Include="../Afterline/Services/CharacterStatsChatFormatter.cs" Link="Shared/Services/CharacterStatsChatFormatter.cs"/>
+    <Compile Include="StudioTheme.cs"/>
+    <Compile Include="StudioWorkspace.Operations.cs"/><Compile Include="StudioWorkspace.ParityTests.cs"/><Compile Include="StudioGifMetadata.cs"/>
+    <Compile Include="StudioWorkspace.Persistence.cs"/><Compile Include="StudioWorkspace.Lifetime.cs"/><Compile Include="StudioWorkspace.Tests.cs"/>
+    <Compile Include="StudioWorkspace.ValidationTests.cs"/><Compile Include="StudioWorkspace.StorageUi.cs"/>
+    <Page Include="StudioResources.xaml"/>
+    <Resource Include="../Afterline/Assets/Afterline-Logo.png" Link="Assets/Afterline-Logo.png"/>
+  </ItemGroup>
+</Project>
