@@ -15,7 +15,7 @@ internal static class FirstRunChecks
 
     internal static bool IsCloudSynced(string path)
         => path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(part =>
-            part.StartsWith("OneDrive", StringComparison.OrdinalIgnoreCase) || part.Equals("Dropbox", StringComparison.OrdinalIgnoreCase)
+            part.StartsWith("OneDrive", StringComparison.OrdinalIgnoreCase) || part.StartsWith("Dropbox", StringComparison.OrdinalIgnoreCase)
             || part.Equals("Google Drive", StringComparison.OrdinalIgnoreCase) || part.Equals("iCloudDrive", StringComparison.OrdinalIgnoreCase));
 
     private static bool IsInside(string root, string path)

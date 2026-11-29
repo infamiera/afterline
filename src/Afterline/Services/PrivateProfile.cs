@@ -186,16 +186,22 @@ internal static class PrivateProfileLocator
     // After a crash, a recovery checkpoint holds the old absolute paths. When the folder was moved meanwhile, say so plainly instead of the technical refusal.
     internal static void RequireNotMoved(string root)
     {
-        string active=Path.Combine(root,"Data","Active Sessions");
-        if(!Directory.Exists(active))return;
+        string active=Path.Combine(root,"Data","Active Sessions"),record=Path.Combine(root,"Data","program-folder.json");
+        if(!Directory.Exists(active)||!File.Exists(record))return;
+        string old;
+        try{old=PrivateProfile.ReadJson<JsonElement>(record,4096).GetProperty("Folder").GetString()??"";}
+        catch(Exception ex) when(ex is IOException or JsonException or UnauthorizedAccessException or KeyNotFoundException or InvalidOperationException){return;}
+        string current=Path.TrimEndingDirectorySeparator(Path.GetDirectoryName(root)!);
+        if(old.Length==0||string.Equals(Path.TrimEndingDirectorySeparator(old),current,StringComparison.OrdinalIgnoreCase))return;
+        string prefix=Path.TrimEndingDirectorySeparator(old)+Path.DirectorySeparatorChar;
         foreach(string state in Directory.EnumerateFiles(active,"*.state.json"))
         {
             JsonElement json;
             try{json=PrivateProfile.ReadJson<JsonElement>(state,4*1024*1024);}catch(Exception ex) when(ex is IOException or JsonException or UnauthorizedAccessException){continue;}
             if(json.ValueKind!=JsonValueKind.Object||!json.TryGetProperty("ArchiveFile",out var file)||file.ValueKind!=JsonValueKind.String)continue;
             string? path=file.GetString();
-            if(!string.IsNullOrEmpty(path)&&Path.IsPathFullyQualified(path)&&!path.StartsWith(Path.GetDirectoryName(root)!+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))
-                throw new IOException("Afterline stopped without closing and its folder was moved afterwards. Move the folder back to where it was, start and close Afterline once, then move it again.");
+            if(!string.IsNullOrEmpty(path)&&path.StartsWith(prefix,StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Afterline stopped without closing and its folder was moved afterwards. Move the folder back to "+old+", start and close Afterline once, then move it again.");
         }
     }
     internal static PrivateProfile OpenBeside(string appFolder)
