@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest an addition or improvement.
+body:
+  - type: textarea
+    id: request
+    attributes:
+      label: What would you like added or changed?
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: How would it help?
+      description: Describe what you are trying to do and what gets in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: examples
+    attributes:
+      label: Examples or screenshots
+      description: Optional. Remove private information before attaching files.
