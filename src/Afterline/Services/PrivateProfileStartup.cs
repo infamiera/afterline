@@ -33,7 +33,15 @@ internal static class PrivateProfileStartup
                     firstRun=setup.Result;
                     if(firstRun is null){app.Shutdown();return;}
                 }
-                profile=await Task.Run(()=>pointer?PrivateProfileLocator.Resolve(locator,()=>selection):PrivateProfileLocator.OpenBeside(AppFolder.Root));
+                try{profile=await Task.Run(()=>pointer?PrivateProfileLocator.Resolve(locator,()=>selection):PrivateProfileLocator.OpenBeside(AppFolder.Root));}
+                catch(ProfileProblemException problem)
+                {
+                    // The saved folder is gone or damaged: offer to look for it or start fresh instead of a dead-end error.
+                    var repair=new RepairWindow(problem,locator,AppFolder.Root);
+                    repair.ShowDialog();
+                    profile=repair.Result;
+                    if(profile is {BesideProgram:true}&&profile.OwnsLease)WhatsNew.MarkSeen(profile,PrivateCaptureWindow.CurrentVersionText());
+                }
                 if(profile is null){app.Shutdown();return;}
                 PrivateProfileRuntime.Select(profile);
                 if(profile.BesideProgram){try{ProgramFolderMove.Rebase(profile,AppFolder.Root);}catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidOperationException){}}

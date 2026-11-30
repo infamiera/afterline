@@ -94,7 +94,7 @@ internal sealed class PrivateProfile : IDisposable
         CheckPath(root,Path.Combine(root,".afterline-instance.lock"));
         string markerPath=Path.Combine(root,"private-profile.json");
         bool existing=File.Exists(markerPath);
-        if(expectedId is not null&&!existing)throw new IOException("The selected private profile is missing; no replacement was created.");
+        if(expectedId is not null&&!existing)throw new ProfileProblemException(ProfileProblemKind.Damaged,root,besideProgram,"The saved profile data is missing; no replacement was created.");
         if(!existing&&Directory.Exists(root)&&Directory.EnumerateFileSystemEntries(root).Any(path=>Path.GetFileName(path)!=".afterline-instance.lock"))
             throw new IOException("Choose a new empty folder. Existing data is not adopted.");
         if(!ProfileInstanceLease.TryAcquire(root,out var lease))throw new ProfileAlreadyRunningException(root);
@@ -106,18 +106,19 @@ internal sealed class PrivateProfile : IDisposable
                 if(File.Exists(markerPath+".tmp"))throw new IOException("Interrupted private metadata was retained.");
                 if(besideProgram)PrivateProfileLocator.RequireNotMoved(root);
                 var marker=ReadJson<Marker>(markerPath);
+                if(marker.Version>2)throw new IOException("This profile was made by a newer Afterline. Update Afterline to open it; nothing was changed.");
                 if((marker.Version!=1&&marker.Version!=2)||marker.Kind!="Afterline.Private.Lean.Test"||!Guid.TryParseExact(marker.ProfileId,"N",out _)||
                     !MarkerRootMatches(marker.Root,root,besideProgram)||(expectedId is not null&&marker.ProfileId!=expectedId))
-                    throw new IOException("Private profile identity or schema is unsupported.");
+                    throw new ProfileProblemException(ProfileProblemKind.Damaged,root,besideProgram,"Private profile identity or schema is unsupported.");
                 if(marker.Version==2)ManualLabelProfileUpgrade.ValidateVersion2(markerPath,marker.ProfileId,root,besideProgram);
                 result=new(root,marker.ProfileId,lease!,marker.Version,besideProgram);
                 CheckPath(root,result.DataRoot);CheckPath(root,result.DefaultArchiveRoot);
-                if(!Directory.Exists(result.DataRoot)||!Directory.Exists(result.DefaultArchiveRoot))throw new IOException("Private storage is unavailable; no fallback was selected.");
+                if(!Directory.Exists(result.DataRoot)||!Directory.Exists(result.DefaultArchiveRoot))throw new ProfileProblemException(ProfileProblemKind.Damaged,root,besideProgram,"Private storage is unavailable; no fallback was selected.");
                 string config=Path.Combine(result.DataRoot,"lean-profile.json");
                 if(File.Exists(config+".tmp"))throw new IOException("Interrupted private configuration was retained.");
                 var settings=ReadJson<Configuration>(config);
                 if(settings.Version!=1||settings.ProfileId!=marker.ProfileId||settings.Data!="Data"||settings.Chatlogs!="Chatlogs")
-                    throw new IOException("Private storage configuration is unsupported.");
+                    throw new ProfileProblemException(ProfileProblemKind.Damaged,root,besideProgram,"Private storage configuration is unsupported.");
             }
             else
             {
@@ -139,6 +140,7 @@ internal sealed class PrivateProfile : IDisposable
             PrivateProfilePreflight.Validate(result);
             return result;
         }
+        catch(JsonException) when(existing){lease!.Dispose();throw new ProfileProblemException(ProfileProblemKind.Damaged,root,besideProgram,"The saved profile files cannot be read.");}
         catch {lease!.Dispose();throw;}
     }
     public void Dispose(){var lease=Interlocked.Exchange(ref _lease,null);lease?.Dispose();}
@@ -216,7 +218,7 @@ internal static class PrivateProfileLocator
             }
         }
         if(!BesideProfileExists(appFolder)&&Directory.Exists(root)&&Directory.EnumerateFileSystemEntries(root).Any(path=>Path.GetFileName(path)!=".afterline-instance.lock"))
-            throw new IOException("A folder named Data next to Afterline is not Afterline's own. Move Afterline.exe and Afterline Studio.exe into their own folder, then start again.");
+            throw new ProfileProblemException(ProfileProblemKind.Damaged,root,true,"A folder named Data next to Afterline is not Afterline's own. Move Afterline.exe and Afterline Studio.exe into their own folder, then start again.",false);
         return PrivateProfile.Open(root,null,null,true);
     }
     internal static PrivateProfile? Resolve(string locator,Func<string?> choose,Action? beforePublish=null)
@@ -225,10 +227,12 @@ internal static class PrivateProfileLocator
         if(File.Exists(locator+".tmp"))throw new IOException("Interrupted private locator was retained; no fallback selected.");
         if(File.Exists(locator))
         {
-            var location=PrivateProfile.ReadJson<Location>(locator);
+            Location location;
+            try{location=PrivateProfile.ReadJson<Location>(locator);}
+            catch(JsonException){throw new ProfileProblemException(ProfileProblemKind.Damaged,"",false,"The Afterline location file cannot be read.");}
             if(location.Version!=1||!Guid.TryParseExact(location.ProfileId,"N",out _)||!Path.IsPathFullyQualified(location.Root))
                 throw new IOException("Private locator is invalid or unsupported.");
-            if(!Directory.Exists(location.Root))throw new IOException("Private storage is unavailable; no replacement was created.");
+            if(!Directory.Exists(location.Root))throw new ProfileProblemException(ProfileProblemKind.Missing,location.Root,false,"Private storage is unavailable; no replacement was created.");
             return PrivateProfile.Open(location.Root,location.ProfileId);
         }
         string? selected=choose();

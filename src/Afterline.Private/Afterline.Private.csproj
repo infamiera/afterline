@@ -60,6 +60,8 @@
     <Compile Include="../Afterline/Services/AppFolder.cs" Link="Services/AppFolder.cs" />
     <Compile Include="../Afterline/Services/ScreenshotFolderPreference.cs" Link="ScreenshotFolderPreference.cs" />
     <Compile Include="../Afterline/Services/ProgramFolderMove.cs" Link="ProgramFolderMove.cs" />
+    <Compile Include="../Afterline/Services/ProfileRepair.cs" Link="ProfileRepair.cs" />
+    <Compile Include="../Afterline/RepairWindow.cs" Link="RepairWindow.cs" />
     <Compile Include="../Afterline/Services/CaptureAutoPreference.cs" Link="CaptureAutoPreference.cs" />
     <Compile Include="../Afterline/Services/LiveLimitPreference.cs" Link="LiveLimitPreference.cs" />
     <Compile Include="../Afterline/Services/ScreenshotPreference.cs" Link="ScreenshotPreference.cs" />

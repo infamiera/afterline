@@ -182,6 +182,82 @@ internal static class PrivateOnlyProfileTests
                     Check(shelfWarning.Length==0&&shelfAfter.Recent.Contains(Path.Combine(progB,"Logs","2026","chatlog.txt"))&&shelfAfter.Recent.Contains(otherLog),"Saved log paths are rebased and other paths are left alone");
                     Check(Afterline.Services.ProgramFolderMove.Rebase(shelfProfile,progB)==0,"Rebasing again changes nothing");
                 }
+                // ---- Repair window actions (profile folder gone or damaged) ----
+                {
+                    static void WritePointer(string locator,string target){Directory.CreateDirectory(Path.GetDirectoryName(locator)!);Afterline.Services.PrivateProfile.WriteAtomic(locator,new Afterline.Services.PrivateProfileLocator.Location(1,Guid.NewGuid().ToString("N"),target));}
+                    // A pointer whose folder is gone is a repairable problem, not a dead end
+                    string repairProgram=New("RepairProgram"),repairLocatorFolder=New("RepairLocator"),deadRoot=New("DeadProfile"),repairLocator=Path.Combine(repairLocatorFolder,"profile-location.json");
+                    Directory.CreateDirectory(repairProgram);WritePointer(repairLocator,deadRoot);
+                    Afterline.Services.ProfileProblemException? missing=null;
+                    try{Afterline.Services.PrivateProfileLocator.Resolve(repairLocator,()=>null)?.Dispose();}catch(Afterline.Services.ProfileProblemException ex){missing=ex;}
+                    Check(missing is {Kind:Afterline.Services.ProfileProblemKind.Missing,Beside:false}&&missing.Root==deadRoot&&!Directory.Exists(deadRoot),"A pointer to a missing folder is reported as a missing profile and nothing is created");
+                    // Start fresh keeps the old pointer as a backup and creates the profile next to the program
+                    Afterline.Services.AppFolder.TestRoot=repairProgram;
+                    try
+                    {
+                        Directory.CreateDirectory(deadRoot);
+                        Refused(()=>{using var back=Afterline.Services.ProfileRepair.StartFresh(repairLocator,repairProgram,missing!);},"Start fresh must refuse when the old folder is back");
+                        Check(File.Exists(repairLocator)&&!Directory.Exists(Path.Combine(repairProgram,"Data")),"A refused Start fresh changes nothing");
+                        Directory.Delete(deadRoot);
+                        using(var fresh=Afterline.Services.ProfileRepair.StartFresh(repairLocator,repairProgram,missing!))
+                            Check(fresh.BesideProgram&&Directory.Exists(Path.Combine(repairProgram,"Data"))&&!File.Exists(repairLocator)&&Directory.GetFiles(repairLocatorFolder,"profile-location.json.bak-*").Length==1&&!Directory.Exists(deadRoot),"Start fresh creates the profile next to the program and keeps the old pointer as a backup");
+                    }
+                    finally{Afterline.Services.AppFolder.TestRoot=null;}
+                    // A damaged profile next to the program: the damaged folder is renamed, never deleted
+                    string damagedProgram=New("DamagedProgram"),damagedLocator=Path.Combine(New("DamagedLocator"),"profile-location.json");
+                    Afterline.Services.AppFolder.TestRoot=damagedProgram;
+                    try
+                    {
+                        Directory.CreateDirectory(damagedProgram);
+                        using(Afterline.Services.PrivateProfileLocator.OpenBeside(damagedProgram)){}
+                        string damagedData=Path.Combine(damagedProgram,"Data"),damagedMarker=Path.Combine(damagedData,"private-profile.json");
+                        File.WriteAllText(damagedMarker,"{ not json");
+                        byte[] damagedBytes=File.ReadAllBytes(damagedMarker);
+                        Afterline.Services.ProfileProblemException? damagedProblem=null;
+                        try{Afterline.Services.PrivateProfileLocator.OpenBeside(damagedProgram).Dispose();}catch(Afterline.Services.ProfileProblemException ex){damagedProblem=ex;}
+                        Check(damagedProblem is {Kind:Afterline.Services.ProfileProblemKind.Damaged,Beside:true,CanStartFresh:true},"An unreadable marker next to the program is reported as damaged");
+                        using(var fresh=Afterline.Services.ProfileRepair.StartFresh(damagedLocator,damagedProgram,damagedProblem!))
+                            Check(fresh.BesideProgram&&File.Exists(damagedMarker),"Start fresh makes a new profile next to the program");
+                        string[] oldFolders=Directory.GetDirectories(damagedProgram,"Data (old *");
+                        Check(oldFolders.Length==1&&File.ReadAllBytes(Path.Combine(oldFolders[0],"private-profile.json")).SequenceEqual(damagedBytes),"The damaged folder is kept byte for byte under a new name");
+                    }
+                    finally{Afterline.Services.AppFolder.TestRoot=null;}
+                    // A Data folder that is not Afterline's own cannot be started fresh
+                    string foreignRepair=New("ForeignRepair");Directory.CreateDirectory(Path.Combine(foreignRepair,"Data"));File.WriteAllText(Path.Combine(foreignRepair,"Data","mine.txt"),"keep");
+                    Afterline.Services.AppFolder.TestRoot=foreignRepair;
+                    try
+                    {
+                        Afterline.Services.ProfileProblemException? foreignProblem=null;
+                        try{Afterline.Services.PrivateProfileLocator.OpenBeside(foreignRepair).Dispose();}catch(Afterline.Services.ProfileProblemException ex){foreignProblem=ex;}
+                        Check(foreignProblem is {CanStartFresh:false},"A foreign Data folder is reported without a Start fresh option");
+                        Refused(()=>{using var p=Afterline.Services.ProfileRepair.StartFresh(damagedLocator,foreignRepair,foreignProblem!);},"Start fresh must refuse a foreign Data folder");
+                        Check(File.ReadAllText(Path.Combine(foreignRepair,"Data","mine.txt"))=="keep"&&Directory.GetDirectories(foreignRepair).Length==1,"A foreign Data folder is left untouched");
+                    }
+                    finally{Afterline.Services.AppFolder.TestRoot=null;}
+                    // A profile made by a newer version is a plain refusal
+                    string newerFolder=New("NewerProfile");
+                    using(Afterline.Services.PrivateProfile.Open(newerFolder)){}
+                    string newerMarker=Path.Combine(newerFolder,"private-profile.json");
+                    File.WriteAllText(newerMarker,File.ReadAllText(newerMarker).Replace("\"Version\":1","\"Version\":3"));
+                    bool newerPlain=false;
+                    try{Afterline.Services.PrivateProfile.Open(newerFolder,null).Dispose();}catch(Afterline.Services.ProfileProblemException){}catch(IOException){newerPlain=true;}
+                    Check(newerPlain,"A profile from a newer Afterline is refused plainly, without a repair offer");
+                    // Look for it never creates a profile
+                    string emptyPick=New("EmptyPick");Directory.CreateDirectory(emptyPick);
+                    Refused(()=>{using var p=Afterline.Services.ProfileRepair.LookFor(repairLocator,emptyPick);},"Look for it must refuse a folder without a profile");
+                    Check(Directory.GetFileSystemEntries(emptyPick).Length==0,"Look for it leaves an empty folder empty");
+                    string besideOnly=New("BesideOnly");Directory.CreateDirectory(besideOnly);
+                    Afterline.Services.AppFolder.TestRoot=besideOnly;
+                    try{using(Afterline.Services.PrivateProfileLocator.OpenBeside(besideOnly)){}}finally{Afterline.Services.AppFolder.TestRoot=null;}
+                    Refused(()=>{using var p=Afterline.Services.ProfileRepair.LookFor(repairLocator,Path.Combine(besideOnly,"Data"));},"Look for it must refuse a profile that belongs to another program folder");
+                    // Look for it reconnects a real profile and keeps the old pointer
+                    string realProfile=New("RealProfile");string oldProfileId;
+                    using(var made=Afterline.Services.PrivateProfile.Open(realProfile))oldProfileId=made.Id;
+                    WritePointer(repairLocator,deadRoot);
+                    using(var found=Afterline.Services.ProfileRepair.LookFor(repairLocator,realProfile))
+                        Check(found.Id==oldProfileId&&File.ReadAllText(repairLocator).Contains(oldProfileId)&&Directory.GetFiles(repairLocatorFolder,"profile-location.json.bak-*").Length>=1,"Look for it reconnects the profile and keeps the old pointer");
+                    Afterline.Services.AppFolder.TestRoot=progB;
+                }
                 // A folder moved after a crash gets a plain message; a crash without a move opens normally
                 using(var crashProfile=Afterline.Services.PrivateProfileLocator.OpenBeside(progB))
                 {
