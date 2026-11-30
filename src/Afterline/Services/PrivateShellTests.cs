@@ -159,11 +159,11 @@ internal static partial class PrivateShellTests
                 await recovered.RecoverAsync(profile.ArchiveRoot,default);await recovered.FinalizeAsync(profile.ArchiveRoot,default);
                 var raw=new RawCaptureFailsafeService();await raw.BeginRunAsync(default);
                 var unknown=new ServerSessionInfo{UnassignedSessionId=Guid.NewGuid().ToString("N")};
-                const string repeated="[12:31:01] Pre-checkpoint raw repeat";
+                const string repeated="[00:00:01] Pre-checkpoint raw repeat";
                 for(int i=0;i<2;i++)await raw.WriteSnapshotAsync(new[]{new CapturedChatLine(repeated,new[]{new ChatColorRun(0,repeated.Length,(byte)(100+i),20,30)})},unknown,default,true,i+1,DateTimeOffset.UtcNow,1,"Alpha");
-                await raw.WriteSnapshotAsync(new[]{new CapturedChatLine("[12:31:02] Frozen known transition")},new ServerSessionInfo{Name="Known frozen fixture",Address="fixture://known"},default,true,3,DateTimeOffset.UtcNow,1);
-                await raw.WriteSnapshotAsync(new[]{new CapturedChatLine("[12:31:03] Frozen unknown return")},new ServerSessionInfo{UnassignedSessionId=Guid.NewGuid().ToString("N")},default,true,4,DateTimeOffset.UtcNow,1,"Alpha");
-                await raw.WriteSnapshotAsync(new[]{new CapturedChatLine("[12:31:04] Legacy unlabeled event")},new ServerSessionInfo{UnassignedSessionId=Guid.NewGuid().ToString("N")},default,true,5,DateTimeOffset.UtcNow,1);
+                await raw.WriteSnapshotAsync(new[]{new CapturedChatLine("[00:00:02] Frozen known transition")},new ServerSessionInfo{Name="Known frozen fixture",Address="fixture://known"},default,true,3,DateTimeOffset.UtcNow,1);
+                await raw.WriteSnapshotAsync(new[]{new CapturedChatLine("[00:00:03] Frozen unknown return")},new ServerSessionInfo{UnassignedSessionId=Guid.NewGuid().ToString("N")},default,true,4,DateTimeOffset.UtcNow,1,"Alpha");
+                await raw.WriteSnapshotAsync(new[]{new CapturedChatLine("[00:00:04] Legacy unlabeled event")},new ServerSessionInfo{UnassignedSessionId=Guid.NewGuid().ToString("N")},default,true,5,DateTimeOffset.UtcNow,1);
                 PrivateProfilePreflight.Validate(profile);
                 var third=new AfterlineLagProductionSession(profile.DataRoot,new Uri(peer.TargetsUrl),()=>true,profile);active=third;
                 await third.StartAsync();await Wait(()=>Reader(third).CompletedEvents>=1);
