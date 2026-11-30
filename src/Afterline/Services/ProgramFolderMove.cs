@@ -24,21 +24,19 @@ internal static class ProgramFolderMove
         int changed = 0;
         if (old.Length > 0 && Path.IsPathFullyQualified(old))
         {
-            old = Path.TrimEndingDirectorySeparator(old);
-            string prefix = old + Path.DirectorySeparatorChar;
-            string Move(string path) => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? current + path.Substring(prefix.Length - 1) : path;
+            string prefix = Path.EndsInDirectorySeparator(old) ? old : old + Path.DirectorySeparatorChar;
+            string Move(string path) => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? Path.Join(current, path.Substring(prefix.Length)) : path;
             var shelf = LogShelf.Load(profile, out string shelfWarning);
+            var book = LogBookmarks.Load(profile, out string bookWarning);
+            unreadable = shelfWarning.Length != 0 || bookWarning.Length != 0;
             int shelfChanges = shelf.Recent.Count(p => Move(p) != p) + shelf.Pinned.Count(p => Move(p) != p);
-            if (shelfWarning.Length != 0) unreadable = true;
-            if (shelfWarning.Length == 0 && shelfChanges > 0)
+            if (!unreadable && shelfChanges > 0)
             {
                 changed += shelfChanges;
                 LogShelf.Save(profile, shelf with { Recent = shelf.Recent.Select(Move).ToList(), Pinned = shelf.Pinned.Select(Move).ToList() });
             }
-            var book = LogBookmarks.Load(profile, out string bookWarning);
             int bookChanges = book.Logs.Count(l => Move(l.Path) != l.Path);
-            if (bookWarning.Length != 0) unreadable = true;
-            if (bookWarning.Length == 0 && bookChanges > 0)
+            if (!unreadable && bookChanges > 0)
             {
                 changed += bookChanges;
                 LogBookmarks.Save(profile, book with { Logs = book.Logs.Select(l => l with { Path = Move(l.Path) }).ToList() });

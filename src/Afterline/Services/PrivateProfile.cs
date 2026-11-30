@@ -193,7 +193,7 @@ internal static class PrivateProfileLocator
         catch(Exception ex) when(ex is IOException or JsonException or UnauthorizedAccessException or KeyNotFoundException or InvalidOperationException){return;}
         string current=Path.TrimEndingDirectorySeparator(Path.GetDirectoryName(root)!);
         if(old.Length==0||string.Equals(Path.TrimEndingDirectorySeparator(old),current,StringComparison.OrdinalIgnoreCase))return;
-        string prefix=Path.TrimEndingDirectorySeparator(old)+Path.DirectorySeparatorChar;
+        string prefix=Path.EndsInDirectorySeparator(old)?old:old+Path.DirectorySeparatorChar;
         foreach(string state in Directory.EnumerateFiles(active,"*.state.json"))
         {
             JsonElement json;

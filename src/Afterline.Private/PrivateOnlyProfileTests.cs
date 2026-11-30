@@ -182,6 +182,24 @@ internal static class PrivateOnlyProfileTests
                     Check(shelfWarning.Length==0&&shelfAfter.Recent.Contains(Path.Combine(progB,"Logs","2026","chatlog.txt"))&&shelfAfter.Recent.Contains(otherLog),"Saved log paths are rebased and other paths are left alone");
                     Check(Afterline.Services.ProgramFolderMove.Rebase(shelfProfile,progB)==0,"Rebasing again changes nothing");
                 }
+                // A folder moved after a crash gets a plain message; a crash without a move opens normally
+                using(var crashProfile=Afterline.Services.PrivateProfileLocator.OpenBeside(progB))
+                {
+                    Afterline.Services.ProgramFolderMove.Rebase(crashProfile,progB);
+                    string crashActive=Path.Combine(crashProfile.DataRoot,"Active Sessions");Directory.CreateDirectory(crashActive);
+                    File.WriteAllText(Path.Combine(crashActive,"x.state.json"),"{\"ArchiveFile\":\""+Path.Combine("D:\\","Logs","a.txt").Replace("\\","\\\\")+"\"}");
+                    Afterline.Services.PrivateProfileLocator.RequireNotMoved(crashProfile.Root);
+                    File.WriteAllText(Path.Combine(crashProfile.DataRoot,"program-folder.json"),"{\"Version\":1,\"Folder\":\"D:\\\\\"}");
+                    Refused(()=>Afterline.Services.PrivateProfileLocator.RequireNotMoved(crashProfile.Root),"A crash followed by a move gives a plain message");
+                    File.Delete(Path.Combine(crashActive,"x.state.json"));
+                }
+                // A program folder at a drive root
+                using(var rootProfile=Afterline.Services.PrivateProfileLocator.OpenBeside(progB))
+                {
+                    File.WriteAllText(Path.Combine(rootProfile.DataRoot,"program-folder.json"),"{\"Version\":1,\"Folder\":\"D:\\\\\"}");
+                    LogShelf.Save(rootProfile,LogShelf.Opened(LogShelf.Empty(rootProfile),@"D:\Logs6\c.txt"));
+                    Check(Afterline.Services.ProgramFolderMove.Rebase(rootProfile,progB)==1&&LogShelf.Load(rootProfile,out _).Recent.Contains(Path.Combine(progB,"Logs","2026","c.txt")),"Saved log paths follow a program folder that was at a drive root");
+                }
                 Check(Afterline.Services.PrivateProfileLocator.HasPointer(Path.Combine(progB,"no-pointer.json"))==false&&!Directory.GetFiles(progB,"*.json",SearchOption.TopDirectoryOnly).Any(),"A profile next to the program never writes a pointer file");
             }
             finally{Afterline.Services.AppFolder.TestRoot=null;}
