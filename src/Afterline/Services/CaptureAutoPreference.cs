@@ -45,7 +45,7 @@ internal static class CaptureAutoPreference
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or ArgumentException or NotSupportedException)
         {
-            warning = "The saved auto-scroll setting could not be read. The default is used and changes are not saved this launch.";
+            warning = "The saved "start capture automatically" setting could not be read. The default is used and changes are not saved this launch.";
             return null;
         }
     }

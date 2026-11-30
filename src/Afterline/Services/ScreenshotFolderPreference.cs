@@ -45,7 +45,7 @@ internal static class ScreenshotFolderPreference
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or ArgumentException or NotSupportedException)
         {
-            warning = "The saved auto-scroll setting could not be read. The default folder is used and changes are not saved this launch.";
+            warning = "The saved screenshot folder setting could not be read. The default folder is used and changes are not saved this launch.";
             return null;
         }
     }

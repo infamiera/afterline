@@ -410,7 +410,7 @@ public partial class StudioWorkspace
             Require(_leadingComboV3 is not null&&_widthComboV3 is not null&&_editorLineSpacingSlider!.Visibility==Visibility.Collapsed&&_editorChatWidthSlider!.Visibility==Visibility.Collapsed,"Leading and Width should be dropdowns with the sliders hidden behind them.");
             _leadingComboV3!.SelectedItem="3";_widthComboV3!.SelectedItem="1200";
             Require(Math.Abs(_editorLineSpacingSlider!.Value-3)<0.01&&Math.Abs(_editorChatWidthSlider!.Value-1200)<0.01&&Math.Abs(CaptureEditorPreferences().ChatWidth-1200)<0.01,"Choosing Leading and Width presets should set the sliders and the saved preferences.");
-            _editorChatWidthSlider.Value=950;Require((string?)_widthComboV3.SelectedItem=="950"&&_widthComboV3.Items.Contains("950"),"A width that is not a preset should still show in the dropdown.");
+            _editorChatWidthSlider!.Value=950;Require((string?)_widthComboV3.SelectedItem=="950"&&_widthComboV3.Items.Contains("950"),"A width that is not a preset should still show in the dropdown.");
             _leadingComboV3.SelectedItem="1";_widthComboV3.SelectedItem="900";
             // Recover project files dialog: one row per leftover; Open copy only for a valid one; empty list says so.
             static IEnumerable<Button> ButtonsIn(DependencyObject parent){foreach(object child in LogicalTreeHelper.GetChildren(parent)){if(child is Button b)yield return b;if(child is DependencyObject d)foreach(var inner in ButtonsIn(d))yield return inner;}}
