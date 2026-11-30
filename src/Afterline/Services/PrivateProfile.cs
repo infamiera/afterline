@@ -82,6 +82,12 @@ internal sealed class PrivateProfile : IDisposable
         beforePublish?.Invoke();
         File.Move(temp,path,true);
     }
+    // Reads one of the two files that identify a profile. Text that is not valid JSON means the profile is damaged.
+    private static T ReadProfileJson<T>(string path,string root,bool besideProgram)
+    {
+        try{return ReadJson<T>(path);}
+        catch(JsonException){throw new ProfileProblemException(ProfileProblemKind.Damaged,root,besideProgram,"The saved profile files cannot be read.");}
+    }
     internal static PrivateProfile Open(string selected,string? expectedId=null,Action? beforePublish=null,bool besideProgram=false)
     {
         string root=Full(selected);
@@ -105,7 +111,7 @@ internal sealed class PrivateProfile : IDisposable
             {
                 if(File.Exists(markerPath+".tmp"))throw new IOException("Interrupted private metadata was retained.");
                 if(besideProgram)PrivateProfileLocator.RequireNotMoved(root);
-                var marker=ReadJson<Marker>(markerPath);
+                var marker=ReadProfileJson<Marker>(markerPath,root,besideProgram);
                 if(marker.Version>2)throw new IOException("This profile was made by a newer Afterline. Update Afterline to open it; nothing was changed.");
                 if((marker.Version!=1&&marker.Version!=2)||marker.Kind!="Afterline.Private.Lean.Test"||!Guid.TryParseExact(marker.ProfileId,"N",out _)||
                     !MarkerRootMatches(marker.Root,root,besideProgram)||(expectedId is not null&&marker.ProfileId!=expectedId))
@@ -116,7 +122,8 @@ internal sealed class PrivateProfile : IDisposable
                 if(!Directory.Exists(result.DataRoot)||!Directory.Exists(result.DefaultArchiveRoot))throw new ProfileProblemException(ProfileProblemKind.Damaged,root,besideProgram,"Private storage is unavailable; no fallback was selected.");
                 string config=Path.Combine(result.DataRoot,"lean-profile.json");
                 if(File.Exists(config+".tmp"))throw new IOException("Interrupted private configuration was retained.");
-                var settings=ReadJson<Configuration>(config);
+                var settings=ReadProfileJson<Configuration>(config,root,besideProgram);
+                if(settings.Version>1)throw new IOException("This profile was made by a newer Afterline. Update Afterline to open it; nothing was changed.");
                 if(settings.Version!=1||settings.ProfileId!=marker.ProfileId||settings.Data!="Data"||settings.Chatlogs!="Chatlogs")
                     throw new ProfileProblemException(ProfileProblemKind.Damaged,root,besideProgram,"Private storage configuration is unsupported.");
             }
@@ -140,7 +147,6 @@ internal sealed class PrivateProfile : IDisposable
             PrivateProfilePreflight.Validate(result);
             return result;
         }
-        catch(JsonException) when(existing){lease!.Dispose();throw new ProfileProblemException(ProfileProblemKind.Damaged,root,besideProgram,"The saved profile files cannot be read.");}
         catch {lease!.Dispose();throw;}
     }
     public void Dispose(){var lease=Interlocked.Exchange(ref _lease,null);lease?.Dispose();}

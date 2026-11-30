@@ -234,6 +234,25 @@ internal static class PrivateOnlyProfileTests
                         Check(File.ReadAllText(Path.Combine(foreignRepair,"Data","mine.txt"))=="keep"&&Directory.GetDirectories(foreignRepair).Length==1,"A foreign Data folder is left untouched");
                     }
                     finally{Afterline.Services.AppFolder.TestRoot=null;}
+                    // Start fresh on a profile that has been repaired meanwhile opens it and renames nothing
+                    string healthyProgram=New("HealthyProgram");Directory.CreateDirectory(healthyProgram);
+                    Afterline.Services.AppFolder.TestRoot=healthyProgram;
+                    try
+                    {
+                        using(Afterline.Services.PrivateProfileLocator.OpenBeside(healthyProgram)){}
+                        var stale=new Afterline.Services.ProfileProblemException(Afterline.Services.ProfileProblemKind.Damaged,Path.Combine(healthyProgram,"Data"),true,"stale");
+                        using(var again=Afterline.Services.ProfileRepair.StartFresh(damagedLocator,healthyProgram,stale))
+                            Check(again.BesideProgram&&Directory.GetDirectories(healthyProgram,"Data (old *").Length==0,"Start fresh opens a profile that is healthy again instead of renaming it");
+                    }
+                    finally{Afterline.Services.AppFolder.TestRoot=null;}
+                    // A configuration from a newer version is a plain refusal
+                    string newerConfigFolder=New("NewerConfig");
+                    using(Afterline.Services.PrivateProfile.Open(newerConfigFolder)){}
+                    string newerConfig=Path.Combine(newerConfigFolder,"Data","lean-profile.json");
+                    File.WriteAllText(newerConfig,File.ReadAllText(newerConfig).Replace("\"Version\":1","\"Version\":2"));
+                    bool newerConfigPlain=false;
+                    try{Afterline.Services.PrivateProfile.Open(newerConfigFolder,null).Dispose();}catch(Afterline.Services.ProfileProblemException){}catch(IOException){newerConfigPlain=true;}
+                    Check(newerConfigPlain,"A configuration from a newer Afterline is refused plainly, without a repair offer");
                     // A profile made by a newer version is a plain refusal
                     string newerFolder=New("NewerProfile");
                     using(Afterline.Services.PrivateProfile.Open(newerFolder)){}
@@ -255,7 +274,7 @@ internal static class PrivateOnlyProfileTests
                     using(var made=Afterline.Services.PrivateProfile.Open(realProfile))oldProfileId=made.Id;
                     WritePointer(repairLocator,deadRoot);
                     using(var found=Afterline.Services.ProfileRepair.LookFor(repairLocator,realProfile))
-                        Check(found.Id==oldProfileId&&File.ReadAllText(repairLocator).Contains(oldProfileId)&&Directory.GetFiles(repairLocatorFolder,"profile-location.json.bak-*").Length>=1,"Look for it reconnects the profile and keeps the old pointer");
+                        Check(found.Id==oldProfileId&&File.ReadAllText(repairLocator).Contains(oldProfileId)&&Directory.GetFiles(repairLocatorFolder,"profile-location.json.bak-*").Length==2,"Look for it reconnects the profile and keeps the old pointer");
                     Afterline.Services.AppFolder.TestRoot=progB;
                 }
                 // A folder moved after a crash gets a plain message; a crash without a move opens normally

@@ -51,7 +51,7 @@ internal static class PrivateProfileStartup
                 app.MainWindow=window;window.Show();
                 _activation=ActivationSignal.Listen(profile.Root,()=>app.Dispatcher.BeginInvoke(new Action(window.ShowFromSecondLaunch)));
                 if(firstRun is not null)window.ApplyFirstRunChoices(firstRun);
-                if(pointer&&PrivateProfileLocator.BesideProfileExists(AppFolder.Root))window.ShowStartupNotice("A Data folder next to Afterline.exe is not used: this install keeps its own folders. Nothing was changed.");
+                if(pointer&&!profile.BesideProgram&&PrivateProfileLocator.BesideProfileExists(AppFolder.Root))window.ShowStartupNotice("A Data folder next to Afterline.exe is not used: this install keeps its own folders. Nothing was changed.");
             }
             catch(ProfileAlreadyRunningException running) when(ActivationSignal.TrySignal(running.Root))
             {

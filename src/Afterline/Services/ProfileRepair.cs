@@ -70,6 +70,9 @@ internal static class ProfileRepair
         if (problem.Beside)
         {
             string data = PrivateProfileLocator.BesideRoot(appFolder);
+            // Look again under the lock: the profile may have been repaired or restored since the window opened.
+            try { return PrivateProfileLocator.OpenBeside(appFolder); }
+            catch (ProfileProblemException) { }
             if (Directory.Exists(data) && !PrivateProfileLocator.IsOwnSkeleton(data))
             {
                 string target = data + " (old " + stamp + ")";
