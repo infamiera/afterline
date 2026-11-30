@@ -2,6 +2,16 @@
 
 Every release adds a short section here, written in plain words. The same text is shown in the What's new window after an update and on the GitHub release page.
 
+## 2.1.0
+
+### New
+- A new install keeps everything next to the program: Data, Logs and Screen Capture folders sit beside Afterline.exe, so you can move the whole folder wherever you like and it keeps working.
+- Setup no longer asks where to save. It tells you where your files go, and asks you to move the program first if the folder is a bad place, such as Downloads or a temporary folder.
+
+### Improved
+- Updates never replace the Data, Logs or Screen Capture folders next to the program.
+- Your current setup stays as it is. Existing installs keep their own folders and nothing is moved.
+
 ## 2.0.1
 
 ### New

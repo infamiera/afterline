@@ -23,6 +23,32 @@ internal static class ArchiveRootPreference
     internal const int MaximumPathLength = 200;
     internal const string LogsFolderName = "Logs";
 
+    // Creates the Logs folder next to the program and its marker (a new profile that lives next to the program).
+    internal static void EnsureBesideLogs(PrivateProfile profile)
+    {
+        Directory.CreateDirectory(LogsBesideProgram);
+        WriteMarker(profile, LogsBesideProgram);
+    }
+
+    // The profile next to the program logs into the Logs folder next to the program, found again from wherever the program is.
+    private static void UseBesideLogs(PrivateProfile profile)
+    {
+        try
+        {
+            if (!Directory.Exists(LogsBesideProgram)) Directory.CreateDirectory(LogsBesideProgram);
+            if (!File.Exists(Path.Combine(LogsBesideProgram, MarkerName))) WriteMarker(profile, LogsBesideProgram);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            profile.ArchiveRootWarning = "The Logs folder next to the program could not be prepared. " + ex.Message + " The default logs folder is used until it works.";
+            return;
+        }
+        string? bad = Validate(profile, LogsBesideProgram, true);
+        if (bad is null && !OwnMarker(profile, LogsBesideProgram)) bad = "The Afterline marker in that folder belongs to another profile.";
+        if (bad is not null) { profile.ArchiveRootWarning = "The Logs folder next to the program is not available. " + bad + " The default logs folder is used until it is back."; return; }
+        profile.ExternalArchiveRoot = PrivateProfile.Full(LogsBesideProgram);
+    }
+
     // The Logs folder next to the program: the only place inside the program folder that may hold logs.
     internal static string LogsBesideProgram => Path.Combine(PrivateProfile.Full(AppFolder.Root), LogsFolderName);
 
@@ -181,7 +207,7 @@ internal static class ArchiveRootPreference
             profile.ArchiveRootWarning = "The custom logs folder setting could not be read. The default logs folder is used.";
             return;
         }
-        if (choice is null) return;
+        if (choice is null) { if (profile.BesideProgram) UseBesideLogs(profile); return; }
         string current = choice.Current;
         try
         {
@@ -210,7 +236,7 @@ internal static class ArchiveRootPreference
             profile.ArchiveRootWarning = "The logs folder change could not be saved. " + ex.Message;
             return;
         }
-        if (current.Length == 0) return;
+        if (current.Length == 0) { if (profile.BesideProgram) UseBesideLogs(profile); return; }
         string? bad = Validate(profile, current, true);
         if (bad is null && !File.Exists(Path.Combine(current, MarkerName))) bad = "The Afterline marker in that folder is missing.";
         if (bad is not null)

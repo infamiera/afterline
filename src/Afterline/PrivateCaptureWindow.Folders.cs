@@ -24,6 +24,7 @@ internal sealed partial class PrivateCaptureWindow
         var saved = ScreenshotFolderPreference.Load(profile, out string warning);
         if (warning.Length != 0) { _shotFolderBlocked = true; ShowNotice(warning); }
         if (saved is not null) _settings.ScreenshotFolder = saved.Path;
+        else if (profile.BesideProgram) _settings.ScreenshotFolder = FirstRunChecks.ScreenshotFolderFor(AppFolder.Root);
         if (profile.ArchiveRootWarning.Length != 0) ShowNotice(profile.ArchiveRootWarning);
     }
 
@@ -35,10 +36,12 @@ internal sealed partial class PrivateCaptureWindow
         try { chosen = FolderPicker(profile.ArchiveRoot); }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { SettingNotice("logsFolder", "Could not open the folder picker."); return; }
         if (chosen is null) return;
-        bool useDefault = Path.IsPathFullyQualified(chosen) && PrivateProfile.Same(chosen, profile.DefaultArchiveRoot);
+        bool useDefault = Path.IsPathFullyQualified(chosen) && PrivateProfile.Same(chosen, profile.BesideProgram ? ArchiveRootPreference.LogsBesideProgram : profile.DefaultArchiveRoot);
         if (!useDefault && ArchiveRootPreference.Validate(profile, chosen) is { } problem) { SettingNotice("logsFolder", problem); return; }
         string target = useDefault ? "" : PrivateProfile.Full(chosen);
         string future = ArchiveRootPreference.PendingRequest(profile) ?? profile.ExternalArchiveRoot ?? "";
+        // The Logs folder next to the program is the default for this kind of profile, so it counts as "nothing chosen".
+        if (profile.BesideProgram && future.Length != 0 && PrivateProfile.Same(future, ArchiveRootPreference.LogsBesideProgram)) future = "";
         bool besideProgram = target.Length != 0 && PrivateProfile.Same(target, ArchiveRootPreference.LogsBesideProgram);
         string moveHint = besideProgram ? " Close Afterline first, then move your existing log folders (such as 2025 and 2026) into it yourself; Afterline does not move them." : " Old logs stay where they are.";
         string stagedMessage = target.Length == 0 ? "Not saved yet. The default folder is used from the next start." : "Not saved yet. Used from the next start." + moveHint;
@@ -51,6 +54,8 @@ internal sealed partial class PrivateCaptureWindow
         SettingNotice("logsFolder", _draft.ContainsKey("logsFolder") ? stagedMessage : "", RowNoticeKind.Info);
     }
 
+    internal void ShowStartupNotice(string text) => ShowNotice(text);
+
     internal void ChooseScreenshotFolder()
     {
         if (_leanClosing) return;
@@ -61,7 +66,12 @@ internal sealed partial class PrivateCaptureWindow
         if (!ScreenshotFolderPreference.IsUsable(chosen)) { SettingNotice("shotsFolder", "That folder cannot be used."); return; }
         if (!_shotFolderBlocked && _leanSession.PrivateProfile is { } profile)
         {
-            try { ScreenshotFolderPreference.Save(profile, chosen); }
+            try
+            {
+                // The default folder next to the program is not saved, so it keeps following the program when its folder is moved.
+                if (profile.BesideProgram && PrivateProfile.Same(chosen, FirstRunChecks.ScreenshotFolderFor(AppFolder.Root))) ScreenshotFolderPreference.Clear(profile);
+                else ScreenshotFolderPreference.Save(profile, chosen);
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException) { SettingNotice("shotsFolder", "Could not save the folder. " + ex.Message); return; }
         }
         _settings.ScreenshotFolder = chosen;

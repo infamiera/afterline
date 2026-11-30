@@ -12,7 +12,7 @@
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile><IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract><EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <EnableDefaultItems>false</EnableDefaultItems>
-    <Version>2.0.1</Version>
+    <Version>2.1.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>Afterline</Product>
     <Description>Private chat capture and log reader</Description>
@@ -59,6 +59,7 @@
     <Compile Include="../Afterline/Services/ArchiveRootPreference.cs" Link="ArchiveRootPreference.cs" />
     <Compile Include="../Afterline/Services/AppFolder.cs" Link="Services/AppFolder.cs" />
     <Compile Include="../Afterline/Services/ScreenshotFolderPreference.cs" Link="ScreenshotFolderPreference.cs" />
+    <Compile Include="../Afterline/Services/ProgramFolderMove.cs" Link="ProgramFolderMove.cs" />
     <Compile Include="../Afterline/Services/CaptureAutoPreference.cs" Link="CaptureAutoPreference.cs" />
     <Compile Include="../Afterline/Services/LiveLimitPreference.cs" Link="LiveLimitPreference.cs" />
     <Compile Include="../Afterline/Services/ScreenshotPreference.cs" Link="ScreenshotPreference.cs" />

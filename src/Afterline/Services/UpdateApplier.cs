@@ -11,6 +11,8 @@ internal enum UpdateOutcome { Installed, RolledBack, NotStarted }
 internal static class UpdateApplier
 {
     internal const string FolderName = ".update";
+    // Names a package may never contain: the update folder and the folders Afterline keeps the user's data in next to the program.
+    private static readonly HashSet<string> UserFolderNames = new(new[] { FolderName, "Logs", "Data", "Screen Capture" }, StringComparer.OrdinalIgnoreCase);
     private const string StagingName = "staging", RollbackName = "rollback", OkName = "started.ok", ResultName = "result.txt", ApplyName = "apply.txt";
 
     internal static string UpdateDir(string appFolder) => Path.Combine(appFolder, FolderName);
@@ -60,7 +62,7 @@ internal static class UpdateApplier
         foreach (string entry in Directory.GetFileSystemEntries(packageRoot))
         {
             string name = Path.GetFileName(entry);
-            if (string.Equals(name, FolderName, StringComparison.OrdinalIgnoreCase) || string.Equals(name, "Logs", StringComparison.OrdinalIgnoreCase)) return name;
+            if (UserFolderNames.Contains(name)) return name;
             string existing = Path.Combine(appFolder, name);
             if (Directory.Exists(entry) ? File.Exists(existing) : Directory.Exists(existing)) return name;
         }

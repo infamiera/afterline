@@ -1,21 +1,18 @@
-# Afterline 2.0.1
+# Afterline 2.1.0
 
 ### New
-- You can now keep your logs in a Logs folder next to Afterline.exe, so everything stays in one place.
-- After an update, a What's new window shows what changed.
+- A new install keeps everything next to the program: Data, Logs and Screen Capture folders sit beside Afterline.exe, so you can move the whole folder wherever you like and it keeps working.
+- Setup no longer asks where to save. It tells you where your files go, and asks you to move the program first if the folder is a bad place, such as Downloads or a temporary folder.
 
 ### Improved
-- Updates only replace Afterline's own files. Your logs and screenshots next to the program are left alone.
-- If your saved logs folder goes missing, Afterline tells you when a Logs folder sits next to it.
+- Updates never replace the Data, Logs or Screen Capture folders next to the program.
+- Your current setup stays as it is. Existing installs keep their own folders and nothing is moved.
 
-### Fixed
-- Exported chat files use English month names on every Windows language.
-
-Extract the ZIP and move both exe files to a folder where you want to keep them. Back up any folders you keep next to Afterline.exe before updating from 2.0.0.
+Extract the ZIP and move both exe files to a folder where you want to keep them. Back up any folders you keep next to Afterline.exe before updating. A new install that you later roll back to 2.0.1 would show the 2.0.1 setup again and leave your 2.1.0 folders untouched.
 
 Official downloads: https://github.com/infamiera/afterline/releases
 
-SHA-256 for Afterline-2.0.1-Windows-x64.zip:
+SHA-256 for Afterline-2.1.0-Windows-x64.zip:
 `0000000000000000000000000000000000000000000000000000000000000000`
 
 The app is not code-signed, so Windows may show a SmartScreen warning. No automatic background update checks are performed.

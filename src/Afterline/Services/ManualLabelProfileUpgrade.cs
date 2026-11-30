@@ -25,7 +25,7 @@ internal static class ManualLabelProfileUpgrade
         var profile=prepared.Owner;ValidateQuiescent(profile);
         if(Hash(ReadOriginal(profile))!=prepared.MarkerHash)throw new IOException("Profile metadata changed after upgrade preparation; retained for review.");
         string marker=Path.Combine(profile.Root,"private-profile.json");
-        var next=new Version2Marker(2,"Afterline.Private.Lean.Test",profile.Id,profile.Root,"manual-labels-v1",1,prepared.MarkerHash,DateTimeOffset.UtcNow);
+        var next=new Version2Marker(2,"Afterline.Private.Lean.Test",profile.Id,profile.BesideProgram?PrivateProfile.RelativeRoot:profile.Root,"manual-labels-v1",1,prepared.MarkerHash,DateTimeOffset.UtcNow);
         PrivateProfile.WriteAtomic(marker,next,()=>
         {
             beforePublish?.Invoke();
@@ -35,12 +35,12 @@ internal static class ManualLabelProfileUpgrade
         });
         profile.RecordVersion2Commit();
     }
-    internal static void ValidateVersion2(string path,string id,string root)
+    internal static void ValidateVersion2(string path,string id,string root,bool besideProgram=false)
     {
         var marker=PrivateProfile.ReadJson<JsonElement>(path,16384);
         var names=new HashSet<string>(new[]{"Version","Kind","ProfileId","Root","StoragePolicy","PreviousVersion","PreviousMarkerSha256","EnabledAtUtc"},StringComparer.Ordinal);
         foreach(var item in marker.EnumerateObject())if(!names.Remove(item.Name))throw new IOException("Unsupported version-2 marker fields.");
-        if(names.Count!=0||marker.GetProperty("Version").GetInt32()!=2||marker.GetProperty("Kind").GetString()!="Afterline.Private.Lean.Test"||marker.GetProperty("ProfileId").GetString()!=id||!PrivateProfile.Same(marker.GetProperty("Root").GetString()!,root)||marker.GetProperty("StoragePolicy").GetString()!="manual-labels-v1"||marker.GetProperty("PreviousVersion").GetInt32()!=1||!System.Text.RegularExpressions.Regex.IsMatch(marker.GetProperty("PreviousMarkerSha256").GetString()??"",@"^[A-F0-9]{64}$")||marker.GetProperty("EnabledAtUtc").GetDateTimeOffset()==default)
+        if(names.Count!=0||marker.GetProperty("Version").GetInt32()!=2||marker.GetProperty("Kind").GetString()!="Afterline.Private.Lean.Test"||marker.GetProperty("ProfileId").GetString()!=id||!PrivateProfile.MarkerRootMatches(marker.GetProperty("Root").GetString()!,root,besideProgram)||marker.GetProperty("StoragePolicy").GetString()!="manual-labels-v1"||marker.GetProperty("PreviousVersion").GetInt32()!=1||!System.Text.RegularExpressions.Regex.IsMatch(marker.GetProperty("PreviousMarkerSha256").GetString()??"",@"^[A-F0-9]{64}$")||marker.GetProperty("EnabledAtUtc").GetDateTimeOffset()==default)
             throw new IOException("Unsupported version-2 storage policy.");
     }
     private static string Hash(byte[] value)=>Convert.ToHexString(SHA256.HashData(value));
@@ -53,7 +53,7 @@ internal static class ManualLabelProfileUpgrade
         using var document=JsonDocument.Parse(bytes,new JsonDocumentOptions{MaxDepth=4});var root=document.RootElement;
         var names=new HashSet<string>(new[]{"Version","Kind","ProfileId","Root"},StringComparer.Ordinal);
         foreach(var property in root.EnumerateObject())if(!names.Remove(property.Name))throw new IOException("Unexpected profile marker fields retained.");
-        if(names.Count!=0||root.GetProperty("Version").GetInt32()!=1||root.GetProperty("Kind").GetString()!="Afterline.Private.Lean.Test"||root.GetProperty("ProfileId").GetString()!=profile.Id||!PrivateProfile.Same(root.GetProperty("Root").GetString()!,profile.Root))
+        if(names.Count!=0||root.GetProperty("Version").GetInt32()!=1||root.GetProperty("Kind").GetString()!="Afterline.Private.Lean.Test"||root.GetProperty("ProfileId").GetString()!=profile.Id||!PrivateProfile.MarkerRootMatches(root.GetProperty("Root").GetString()!,profile.Root,profile.BesideProgram))
             throw new IOException("Profile marker does not match this version-1 owner.");
         return bytes;
     }

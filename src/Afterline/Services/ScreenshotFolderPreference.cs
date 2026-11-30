@@ -52,6 +52,12 @@ internal static class ScreenshotFolderPreference
 
     internal static bool IsUsable(string? path) => !string.IsNullOrWhiteSpace(path) && path.IndexOfAny(System.IO.Path.GetInvalidPathChars()) < 0 && System.IO.Path.IsPathFullyQualified(path);
 
+    internal static void Clear(PrivateProfile profile)
+    {
+        CheckOwner(profile);
+        if (File.Exists(PathFor(profile))) File.Delete(PathFor(profile));
+    }
+
     internal static void Save(PrivateProfile profile, string value)
     {
         if (!IsUsable(value)) throw new ArgumentException("The folder path is not usable.");
