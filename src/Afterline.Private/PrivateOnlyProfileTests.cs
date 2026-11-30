@@ -197,7 +197,7 @@ internal static class PrivateOnlyProfileTests
                 using(var rootProfile=Afterline.Services.PrivateProfileLocator.OpenBeside(progB))
                 {
                     File.WriteAllText(Path.Combine(rootProfile.DataRoot,"program-folder.json"),"{\"Version\":1,\"Folder\":\"D:\\\\\"}");
-                    LogShelf.Save(rootProfile,LogShelf.Opened(LogShelf.Empty(rootProfile),@"D:\Logs6\c.txt"));
+                    LogShelf.Save(rootProfile,LogShelf.Opened(LogShelf.Empty(rootProfile),@"D:\Logs\2026\c.txt"));
                     Check(Afterline.Services.ProgramFolderMove.Rebase(rootProfile,progB)==1&&LogShelf.Load(rootProfile,out _).Recent.Contains(Path.Combine(progB,"Logs","2026","c.txt")),"Saved log paths follow a program folder that was at a drive root");
                 }
                 Check(Afterline.Services.PrivateProfileLocator.HasPointer(Path.Combine(progB,"no-pointer.json"))==false&&!Directory.GetFiles(progB,"*.json",SearchOption.TopDirectoryOnly).Any(),"A profile next to the program never writes a pointer file");
